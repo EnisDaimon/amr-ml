@@ -14,6 +14,7 @@ from __future__ import annotations
 import io
 import json
 import logging
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -35,6 +36,18 @@ API_ROOT = "https://p3.theseed.org/services/data_api"
 #: reachable, but it refuses connections from some networks, so
 #: :func:`download_genome` falls back to the API.
 FTP_ROOT = "https://ftp.bvbrc.org/genomes"
+
+#: Seconds to wait on the FTP host. Short on purpose: the data API is the
+#: fallback, and waiting two minutes to learn the host is down is worse than
+#: starting the fallback ten seconds in.
+FTP_TIMEOUT = 20.0
+FTP_PROBE_TIMEOUT = 10.0
+FTP_PROBE_GENOME = "573.97454"
+
+#: ``None`` until the first probe; see :func:`_ftp_is_reachable`. The lock
+#: keeps a thread pool from running the probe once per worker.
+_FTP_REACHABLE: bool | None = None
+_FTP_LOCK = threading.Lock()
 USER_AGENT = "amr-ml/0.1 (genomics pipeline; +https://github.com/)"
 
 GENOME_FIELDS = (
@@ -83,7 +96,11 @@ PHENOTYPE_MAP = {
 
 
 def _request(
-    url: str, retries: int = 4, backoff: float = 2.0, accept: str = "text/tsv"
+    url: str,
+    retries: int = 4,
+    backoff: float = 2.0,
+    accept: str = "text/tsv",
+    timeout: float = 120.0,
 ) -> bytes:
     """GET *url* with retries on transient failures."""
     last_error: Exception | None = None
@@ -91,7 +108,7 @@ def _request(
     for attempt in range(retries):
         request = urllib.request.Request(url, headers=headers)
         try:
-            with urllib.request.urlopen(request, timeout=120) as response:
+            with urllib.request.urlopen(request, timeout=timeout) as response:
                 return response.read()
         except urllib.error.HTTPError as error:  # pragma: no cover - network
             # 4xx other than rate limiting means the query itself is wrong;
@@ -230,12 +247,17 @@ def download_genome(genome_id: str, dest_dir: str | Path, overwrite: bool = Fals
     if target.exists() and target.stat().st_size > 0 and not overwrite:
         return target
 
-    try:
-        payload = _request(f"{FTP_ROOT}/{genome_id}/{genome_id}.fna", retries=2)
-        if not payload.lstrip().startswith(b">"):
-            raise RuntimeError(f"{genome_id}: response is not FASTA")
-    except RuntimeError:
-        LOGGER.info("%s: FTP unreachable, falling back to the data API", genome_id)
+    if _ftp_is_reachable():
+        try:
+            payload = _request(
+                f"{FTP_ROOT}/{genome_id}/{genome_id}.fna", retries=1, timeout=FTP_TIMEOUT
+            )
+            if not payload.lstrip().startswith(b">"):
+                raise RuntimeError(f"{genome_id}: response is not FASTA")
+        except RuntimeError:
+            LOGGER.info("%s: FTP failed for this genome, using the data API", genome_id)
+            payload = _fetch_contigs_via_api(genome_id)
+    else:
         payload = _fetch_contigs_via_api(genome_id)
 
     # Write via a temporary file so an interrupted run never leaves a partial
@@ -244,6 +266,32 @@ def download_genome(genome_id: str, dest_dir: str | Path, overwrite: bool = Fals
     tmp.write_bytes(payload)
     tmp.replace(target)
     return target
+
+
+def _ftp_is_reachable() -> bool:
+    """Probe the FTP host once per process and remember the answer.
+
+    Without this, a run on a network that cannot reach the host pays the
+    connect timeout for every single genome before falling back — hours of
+    waiting for a result the first attempt already established.
+    """
+    global _FTP_REACHABLE
+    if _FTP_REACHABLE is not None:
+        return _FTP_REACHABLE
+    with _FTP_LOCK:
+        if _FTP_REACHABLE is not None:
+            return _FTP_REACHABLE
+        probe = f"{FTP_ROOT}/{FTP_PROBE_GENOME}/{FTP_PROBE_GENOME}.fna"
+        try:
+            _request(probe, retries=1, timeout=FTP_PROBE_TIMEOUT)
+            _FTP_REACHABLE = True
+            LOGGER.info("FTP host reachable; downloading assemblies from it")
+        except RuntimeError:
+            _FTP_REACHABLE = False
+            LOGGER.warning(
+                "FTP host unreachable; every assembly will come from the data API instead"
+            )
+        return _FTP_REACHABLE
 
 
 def _fetch_contigs_via_api(genome_id: str, max_contigs: int = 5_000) -> bytes:

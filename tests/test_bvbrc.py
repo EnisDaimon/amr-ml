@@ -84,3 +84,22 @@ def test_a_genome_with_no_contigs_is_an_error(monkeypatch):
     monkeypatch.setattr(bvbrc, "_request", lambda *a, **k: b"[]")
     with pytest.raises(RuntimeError, match="no contigs"):
         bvbrc._fetch_contigs_via_api("573.1")
+
+
+def test_the_ftp_host_is_probed_once_not_once_per_genome(monkeypatch, tmp_path):
+    """The cost of an unreachable host is one timeout for the run, not 750."""
+    monkeypatch.setattr(bvbrc, "_FTP_REACHABLE", None)
+    probes = {"n": 0}
+
+    def fake_request(url, **kwargs):
+        if url.startswith(bvbrc.FTP_ROOT):
+            probes["n"] += 1
+            raise RuntimeError("unreachable")
+        return b'[{"sequence_id":"c1","sequence":"acgt"}]'
+
+    monkeypatch.setattr(bvbrc, "_request", fake_request)
+    for index in range(5):
+        bvbrc.download_genome(f"573.{index}", tmp_path)
+
+    assert probes["n"] == 1
+    assert len(list(tmp_path.glob("*.fna"))) == 5
