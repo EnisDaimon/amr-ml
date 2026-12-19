@@ -1,5 +1,9 @@
 # amr-ml
 
+[![CI](https://github.com/EnisDaimon/amr-ml/actions/workflows/ci.yml/badge.svg)](https://github.com/EnisDaimon/amr-ml/actions/workflows/ci.yml)
+[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue)](pyproject.toml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+
 Predicting antibiotic resistance from bacterial genomes — and measuring how much
 of the apparent accuracy is an artefact of who is in the database.
 
