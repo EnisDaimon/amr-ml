@@ -41,13 +41,43 @@ Two findings worth the run on their own:
   intrinsic pump from an acquired one. On simulated data the same baseline looks
   strong (0.855 grouped); here it is a coin flip.
 
-Caveats this run does not clear: one drug, one species, one database, curated
+Caveats this run does not clear: one species, one database, curated
 determinants only (no pan-genome, no k-mers — Panaroo and unitig-counter have no
 osx-arm64 build), and no geographically held-out validation set. Full account,
 including six bugs the live API exposed and a cluster threshold that silently
 disabled the grouped folds, in [`docs/pilot.md`](docs/pilot.md).
 
-Report and figures, committed verbatim: [`docs/pilot-report/`](docs/pilot-report/report.md).
+## Second drug: levofloxacin on the same genomes
+
+704 of the 708 annotated genomes also carry a levofloxacin phenotype, so the
+second drug reuses the assemblies, QC verdicts, AMR hits and Mash distances:
+twelve minutes instead of six hours. Same genomes means a difference between the
+two columns is a difference between the drugs, not between two samples.
+
+| | Ciprofloxacin | Levofloxacin |
+|---|---|---|
+| Genomes | 708 (365 R / 343 S) | 704 (293 R / 411 S) |
+| Logistic regression, random | 0.9687 | 0.9537 |
+| Logistic regression, **phylogeny-aware** | **0.9241** | **0.8907** |
+| Gradient boosting, phylogeny-aware | 0.9057 | 0.8896 |
+| Optimism, best model | 0.045 | 0.063 |
+| Lineage identity alone, random | 0.9077 | 0.9182 |
+| `known_genes` baseline | 0.517 | 0.518 |
+
+Levofloxacin is the harder label, and the reason is mechanistically specific:
+the two drugs have different breakpoints over the same mutations. Carrying any
+QRDR substitution is nearly necessary for levofloxacin resistance (sensitivity
+0.983) but much less sufficient (specificity 0.752); for ciprofloxacin the same
+rule runs 0.920 / 0.831. The levofloxacin model answers by taking the whole QRDR
+panel — *parC* S80I and E84K, *gyrA* S83I, S83F, D87A, D87N — plus *ramR*
+variants that are not on the curated list; the ciprofloxacin model takes
+`parC_S80I` and then spends its remaining weight on plasmid co-carriage markers
+(`dfrA14`, `blaCTX-M-15`, `mph(A)`). Details and the dose-response table in
+[`docs/pilot.md`](docs/pilot.md).
+
+Reports and figures, committed verbatim:
+[`docs/pilot-report/`](docs/pilot-report/report.md) (ciprofloxacin) and
+[`docs/levo-report/`](docs/levo-report/report.md) (levofloxacin).
 
 **Cost.** 750 genomes downloaded in ~30 min (3.9 GB), MinHash sketching of 708
 assemblies on 5 workers, 708 AMRFinderPlus runs in 5h 46m on 8 cores
@@ -59,7 +89,7 @@ assemblies on 5 workers, 708 AMRFinderPlus runs in 5h 46m on 8 cores
 | | |
 |---|---|
 | **Measured** | the full pipeline on 120 simulated genomes and on 708 real *K. pneumoniae* genomes — both CV schemes, both models, both baselines, every stage under Snakemake |
-| **Not measured** | pan-genome or k-mer features on real data; Bakta/Prokka; `unitig-counter`; a second drug or species; scaling past ~1,000 genomes |
+| **Not measured** | pan-genome or k-mer features on real data; Bakta/Prokka; `unitig-counter`; a second species; an independently sampled second drug; scaling past ~1,000 genomes |
 
 Every number in the rest of this page comes from the **simulated** test profile. That is a
 deliberate choice rather than a shortcut: simulation is the only setting in

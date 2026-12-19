@@ -1,0 +1,43 @@
+# Pilot, second drug: levofloxacin on the genomes already annotated for
+# ciprofloxacin.
+#
+# The point of this profile is a controlled comparison. It inherits the exact
+# genome set of `config.pilot.yaml` — same assemblies, same QC verdicts, same
+# AMRFinderPlus hits, same Mash sketches — and changes only the label. Any
+# difference between the two reports is therefore a difference between the
+# drugs, not between two samples of BV-BRC.
+#
+# The cost of that control: the collection was sampled to be class-balanced for
+# ciprofloxacin and conditioned on having a ciprofloxacin phenotype, so the
+# levofloxacin class balance is whatever it happens to be. It is not an
+# independent sample of levofloxacin-tested K. pneumoniae.
+#
+#   python scripts/reuse_collection.py --from config.pilot.yaml --to config.pilot.levo.yaml
+#   snakemake --config config_path=config.pilot.levo.yaml --cores 8
+
+extends: config.pilot.yaml
+
+project:
+  workdir: work/pilot-levo
+
+data:
+  antibiotic: levofloxacin
+
+interpret:
+  # Levofloxacin is a fluoroquinolone and shares ciprofloxacin's determinants:
+  # the same gyrA/parC QRDR substitutions, the same qnr families, the same
+  # efflux pumps. The inherited list is correct here, and is restated rather
+  # than inherited silently so that the next drug added does not pick it up by
+  # accident.
+  known_genes:
+    - gyrA
+    - parC
+    - parE
+    - qnrA
+    - qnrB
+    - qnrS
+    - qnrD
+    - aac(6')-Ib-cr
+    - oqxA
+    - oqxB
+    - qepA

@@ -1,0 +1,266 @@
+{
+ "antibiotic": "levofloxacin",
+ "dataset": {
+  "genomes": 704,
+  "features": 505,
+  "resistant": 293,
+  "susceptible": 411,
+  "resistance_rate": 0.4162,
+  "clusters": 204,
+  "largest_cluster": 107,
+  "singleton_clusters": 133,
+  "feature_density": 0.06948
+ },
+ "summary": [
+  {
+   "model": "logistic_regression",
+   "scheme": "phylogeny_aware",
+   "auroc_mean": 0.8907,
+   "auroc_std": 0.1195,
+   "auprc_mean": 0.8412,
+   "auprc_std": 0.1273,
+   "accuracy_mean": 0.8317,
+   "accuracy_std": 0.1453,
+   "balanced_accuracy_mean": 0.8304,
+   "balanced_accuracy_std": 0.1368,
+   "f1_mean": 0.8237,
+   "f1_std": 0.113,
+   "mcc_mean": 0.6713,
+   "mcc_std": 0.2689,
+   "sensitivity_mean": 0.8641,
+   "sensitivity_std": 0.0868,
+   "specificity_mean": 0.7966,
+   "specificity_std": 0.2431,
+   "very_major_error_mean": 0.1359,
+   "very_major_error_std": 0.0868,
+   "major_error_mean": 0.2034,
+   "major_error_std": 0.2431,
+   "folds": 5,
+   "inner_scheme": "phylogeny_aware",
+   "runtime_seconds": 4.33
+  },
+  {
+   "model": "gradient_boosting",
+   "scheme": "phylogeny_aware",
+   "auroc_mean": 0.8896,
+   "auroc_std": 0.0972,
+   "auprc_mean": 0.8315,
+   "auprc_std": 0.1144,
+   "accuracy_mean": 0.8384,
+   "accuracy_std": 0.1341,
+   "balanced_accuracy_mean": 0.8388,
+   "balanced_accuracy_std": 0.1274,
+   "f1_mean": 0.8294,
+   "f1_std": 0.1054,
+   "mcc_mean": 0.6887,
+   "mcc_std": 0.2467,
+   "sensitivity_mean": 0.8784,
+   "sensitivity_std": 0.1029,
+   "specificity_mean": 0.7992,
+   "specificity_std": 0.2281,
+   "very_major_error_mean": 0.1216,
+   "very_major_error_std": 0.1029,
+   "major_error_mean": 0.2008,
+   "major_error_std": 0.2281,
+   "folds": 5,
+   "inner_scheme": "phylogeny_aware",
+   "runtime_seconds": 293.9
+  },
+  {
+   "model": "logistic_regression",
+   "scheme": "random",
+   "auroc_mean": 0.9537,
+   "auroc_std": 0.0141,
+   "auprc_mean": 0.9373,
+   "auprc_std": 0.0245,
+   "accuracy_mean": 0.8821,
+   "accuracy_std": 0.0205,
+   "balanced_accuracy_mean": 0.8818,
+   "balanced_accuracy_std": 0.0198,
+   "f1_mean": 0.8615,
+   "f1_std": 0.0232,
+   "mcc_mean": 0.76,
+   "mcc_std": 0.0409,
+   "sensitivity_mean": 0.8804,
+   "sensitivity_std": 0.0251,
+   "specificity_mean": 0.8832,
+   "specificity_std": 0.0296,
+   "very_major_error_mean": 0.1196,
+   "very_major_error_std": 0.0251,
+   "major_error_mean": 0.1168,
+   "major_error_std": 0.0296,
+   "folds": 5,
+   "inner_scheme": "random",
+   "runtime_seconds": 4.16
+  },
+  {
+   "model": "gradient_boosting",
+   "scheme": "random",
+   "auroc_mean": 0.9517,
+   "auroc_std": 0.0183,
+   "auprc_mean": 0.9379,
+   "auprc_std": 0.017,
+   "accuracy_mean": 0.8849,
+   "accuracy_std": 0.0329,
+   "balanced_accuracy_mean": 0.8808,
+   "balanced_accuracy_std": 0.035,
+   "f1_mean": 0.8606,
+   "f1_std": 0.0411,
+   "mcc_mean": 0.7631,
+   "mcc_std": 0.0683,
+   "sensitivity_mean": 0.8565,
+   "sensitivity_std": 0.0505,
+   "specificity_mean": 0.9052,
+   "specificity_std": 0.0269,
+   "very_major_error_mean": 0.1435,
+   "very_major_error_std": 0.0505,
+   "major_error_mean": 0.0948,
+   "major_error_std": 0.0269,
+   "folds": 5,
+   "inner_scheme": "random",
+   "runtime_seconds": 310.12
+  }
+ ],
+ "optimism": [
+  {
+   "model": "logistic_regression",
+   "random": 0.9537,
+   "phylogeny_aware": 0.8907,
+   "optimism": 0.063
+  },
+  {
+   "model": "gradient_boosting",
+   "random": 0.9517,
+   "phylogeny_aware": 0.8896,
+   "optimism": 0.0621
+  }
+ ],
+ "concordance": {
+  "top_n": 50,
+  "known_mechanism_features": 10,
+  "known_mechanism_fraction": 0.2,
+  "recovered_genes": [],
+  "unexplained_top_features": [
+   "amr_gene:blaSHV-28",
+   "amr_gene:aac(3)-IId",
+   "amr_gene:ramR_E57Ter",
+   "amr_gene:pcoC",
+   "amr_gene:iroN",
+   "amr_gene:rmtB1",
+   "amr_gene:erm(B)",
+   "amr_gene:ompK35_E42RfsTer47",
+   "amr_gene:pcoE",
+   "amr_gene:ramR_A19V"
+  ],
+  "model": "logistic_regression",
+  "params": {
+   "clf__alpha": 1.0,
+   "clf__l1_ratio": 0.0
+  }
+ },
+ "environment": {
+  "generated_utc": "2026-12-19T21:31:36+00:00",
+  "git_revision": "1db4597",
+  "python": "3.13.9",
+  "platform": "macOS-27.3-arm64-arm-64bit-Mach-O",
+  "version_numpy": "2.5.5",
+  "version_pandas": "3.1.2",
+  "version_sklearn": "1.10.0",
+  "version_scipy": "1.18.1",
+  "version_matplotlib": "3.11.2"
+ },
+ "config": {
+  "project": {
+   "name": "amr-ml",
+   "seed": 42,
+   "workdir": "work/pilot-levo"
+  },
+  "data": {
+   "source": "bvbrc",
+   "species": "Klebsiella pneumoniae",
+   "taxon_id": 573,
+   "antibiotic": "levofloxacin",
+   "max_genomes": 500,
+   "min_per_class": 50
+  },
+  "qc": {
+   "max_contigs": 500,
+   "min_n50": 20000,
+   "min_genome_length": 4500000,
+   "max_genome_length": 7000000,
+   "min_completeness": 95.0,
+   "max_contamination": 5.0
+  },
+  "annotate": {
+   "tool": "bakta",
+   "genus": "Klebsiella",
+   "threads": 2,
+   "amr": {
+    "amrfinder": true,
+    "rgi": false,
+    "organism": "Klebsiella_pneumoniae"
+   }
+  },
+  "features": {
+   "types": [
+    "amr_gene"
+   ],
+   "pangenome": {
+    "tool": "panaroo",
+    "min_frequency": 0.01,
+    "core_threshold": 0.99
+   },
+   "kmer": {
+    "k": 31,
+    "tool": "unitig-counter",
+    "min_frequency": 0.05,
+    "max_frequency": 0.95,
+    "max_features": 200000
+   }
+  },
+  "population": {
+   "sketch_k": 21,
+   "sketch_size": 2000,
+   "linkage": "average",
+   "cluster_threshold": 0.005,
+   "sketch_workers": 5
+  },
+  "model": {
+   "targets": [
+    "logistic_regression",
+    "gradient_boosting"
+   ],
+   "class_weight": "balanced",
+   "select_k": 5000,
+   "grid_scale": "default",
+   "cv": {
+    "outer_folds": 5,
+    "inner_folds": 3,
+    "schemes": [
+     "random",
+     "phylogeny_aware"
+    ]
+   }
+  },
+  "interpret": {
+   "top_n": 50,
+   "shap_max_samples": 500,
+   "known_genes": [
+    "gyrA",
+    "parC",
+    "parE",
+    "qnrA",
+    "qnrB",
+    "qnrS",
+    "qnrD",
+    "aac(6')-Ib-cr",
+    "oqxA",
+    "oqxB",
+    "qepA"
+   ]
+  },
+  "report": {
+   "outdir": "results"
+  }
+ }
+}

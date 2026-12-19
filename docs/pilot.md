@@ -149,6 +149,89 @@ model; on real *K. pneumoniae* it is barely above a coin flip. A presence/absenc
 rule cannot distinguish an intrinsic gene from an acquired one, and the learned
 model clears it by 0.39 AUROC.
 
+## Second drug: levofloxacin, same genomes
+
+AMRFinderPlus output does not depend on which drug you are predicting, and
+neither do the assemblies, the QC verdicts or the Mash sketches. 704 of the 708
+annotated genomes also carry a levofloxacin phenotype, so the second drug cost
+twelve minutes instead of six hours — `scripts/reuse_collection.py` re-labels
+the collection and symlinks the inherited work, and clustering reuses the
+distance matrix (1.2 s instead of 25 min).
+
+Inheriting the genome set is also the point, not just the saving: the two runs
+share every genome, so a difference between them is a difference between the
+drugs rather than between two samples of BV-BRC. The price is that the
+collection was sampled to be balanced for ciprofloxacin, so levofloxacin lands
+at 293 R / 411 S, and every genome in it was selected for having a
+ciprofloxacin phenotype. It is not an independent sample.
+
+| | Ciprofloxacin | Levofloxacin |
+|---|---|---|
+| Genomes | 708 (365 R / 343 S) | 704 (293 R / 411 S) |
+| Lineage clusters | 206 | 204 |
+| Logistic regression, random | 0.9687 | 0.9537 |
+| Logistic regression, grouped | **0.9241** | **0.8907** |
+| Gradient boosting, grouped | 0.9057 | 0.8896 |
+| Optimism (best model) | 0.045 | 0.063 |
+| Lineage identity alone, random | 0.9077 | 0.9182 |
+| `known_genes` baseline | 0.517 | 0.518 |
+
+Levofloxacin is the harder label by about 0.03 AUROC, the `known_genes`
+baseline fails identically — *oqxAB* is intrinsic whatever the drug — and the
+two models converge rather than inverting as they did for ciprofloxacin.
+
+### The interesting part: what each model leans on
+
+| Rank | Ciprofloxacin | Levofloxacin |
+|---|---|---|
+| 1 | `parC_S80I` | `parC_S80I` |
+| 2 | `dfrA14` | `gyrA_S83I` |
+| 3 | `aac(6')-Ib-cr5` | `gyrA_S83F` |
+| 4 | `blaCTX-M-15` | `gyrA_D87A` |
+| 5 | `mph(A)` | `blaSHV-28` |
+| 6 | `pcoE` | `gyrA_D87N` |
+| 7 | `dfrA12` | `parC_E84K` |
+
+The ciprofloxacin model takes one QRDR substitution and then fills out with
+trimethoprim, cephalosporin and macrolide genes — co-carriage markers with no
+quinolone role. The levofloxacin model instead takes the whole
+quinolone-resistance-determining-region panel: *parC* S80I and E84K, *gyrA*
+S83I, S83F, D87A and D87N. It also finds `ramR` nonsense and missense variants,
+which are not on the curated list at all and are a real mechanism — *ramR*
+represses the AcrAB efflux pump.
+
+That difference is not a quirk of regularisation. It is the breakpoints:
+
+| QRDR substitutions | Genomes | Ciprofloxacin R | Levofloxacin R |
+|---|---|---|---|
+| 0 | 314 | 9.2% | 1.6% |
+| 1 | 10 | 40.0% | 30.0% |
+| 2 | 165 | 92.7% | 87.3% |
+| 3+ | 215 | 81.4% | 65.6% |
+
+At every mutation count, fewer isolates clear the levofloxacin breakpoint than
+the ciprofloxacin one. Carrying *a* QRDR mutation is nearly necessary for
+levofloxacin resistance (sensitivity 0.983 for the rule "any QRDR substitution
+present") but much less sufficient (specificity 0.752). For ciprofloxacin the
+same rule runs 0.920 / 0.831. So the levofloxacin model has to grade *how many
+and which* substitutions an isolate carries, while the ciprofloxacin model can
+often stop at the first one — and then has spare capacity to spend on
+plasmid passengers.
+
+The label disagreement makes the same point directly. The two phenotypes agree
+on 596 of 704 genomes. Of the 88 called resistant to ciprofloxacin and
+susceptible to levofloxacin, 67% carry a QRDR substitution; of the 273 called
+resistant to both, **100%** do, and of the 323 called susceptible to both, 13%
+do. The disagreements are not noise — they are isolates sitting between two
+breakpoints, which is the clinically interesting population and the one both
+models get wrong most often.
+
+### What that suggests
+
+A mutation *count* over the QRDR, rather than 505 independent presence/absence
+columns, is the feature this data is asking for, and the pipeline does not
+build it. That is the most concrete improvement these two runs point to.
+
 ## What still did not run
 
 | Stage | Status |
