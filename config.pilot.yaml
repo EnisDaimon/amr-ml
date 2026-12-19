@@ -16,11 +16,19 @@ data:
   # refusing to run would defeat the point of a pilot.
   min_per_class: 50
 
+annotate:
+  # Four genomes at a time on eight cores beats one genome on eight threads:
+  # AMRFinderPlus spends much of its run in phases that do not parallelise.
+  threads: 2
+  amr:
+    amrfinder: true
+    rgi: false
+
 features:
-  # No Panaroo and no unitig-counter here, and a pure-Python k-mer matrix over
-  # 500 real genomes does not fit in memory: ~5.5M k-mers per genome against a
-  # union in the tens of millions. Population structure is what this pilot
-  # measures.
+  # AMRFinderPlus is installed, so curated determinants are real features here.
+  # Still no Panaroo and no unitig-counter, and a pure-Python k-mer matrix over
+  # 708 real genomes does not fit in memory: ~5.5M k-mers per genome against a
+  # union in the tens of millions.
   types: [amr_gene]
 
 population:

@@ -12,6 +12,10 @@ python 01_fetch/download_genomes.py --config config.pilot.yaml --workers 6
 python 01_fetch/run_qc.py          --config config.pilot.yaml
 python 03_features/cluster_population.py --config config.pilot.yaml
 python scripts/lineage_confounding.py    --config config.pilot.yaml
+
+# the rest needs the bioconda environment (AMRFinderPlus)
+conda env create -f environment.yml && conda activate amr-ml
+snakemake --config config_path=config.pilot.yaml --cores 8
 ```
 
 ## The collection
@@ -73,18 +77,90 @@ this collection, and therefore how much of a random-CV score has to be
 discounted before it means anything. A model scoring 0.90 under random folds has
 not beaten this baseline.
 
-It also does not validate the modelling stages on real data: those did not run.
+## The model, on the same 708 genomes
 
-## What did not run, and why
+The full report this section summarises is in [`pilot-report/`](pilot-report/report.md).
+
+With AMRFinderPlus installed from bioconda the whole pipeline ran: 708
+annotations in 5h 46m on eight cores, no failures, 505 curated determinants as
+features.
+
+| Model | Random K-fold | Phylogeny-aware | Optimism |
+|---|---|---|---|
+| Gradient boosting | 0.9738 | 0.9057 | **0.068** |
+| Logistic regression | 0.9687 | 0.9241 | **0.045** |
+
+Two things are worth noticing.
+
+**The optimism is far smaller than the lineage-only baseline predicted** — 0.045
+against 0.408. That is the result a curated-determinant feature set should give:
+*parC* and *gyrA* substitutions are carried on the chromosome and recur across
+lineages, so a model built on them transfers to a lineage it has never seen in a
+way a lineage indicator cannot. The gap is not zero, and the fold-to-fold spread
+tells the rest of the story: under random folds the AUROC standard deviation is
+0.018, under grouped folds it is 0.100. Held-out lineages are not interchangeable,
+and a single grouped estimate is much less stable than the random one looks.
+
+**Logistic regression beats gradient boosting under grouping and loses under
+random folds.** The flexible model is better at exploiting lineage-specific
+accessory genes, which is exactly what grouping takes away. This inversion is
+the practical argument for choosing a model under the evaluation you intend to
+report.
+
+### What the model learned
+
+The top coefficient by a factor of four is `parC_S80I`, the canonical
+quinolone-resistance-determining-region substitution. On its own it separates the
+collection at 88% sensitivity and 86% specificity:
+
+| | resistant | susceptible |
+|---|---|---|
+| *parC* S80I present | 321 | 47 |
+| absent | 44 | 296 |
+
+Below it: `aac(6')-Ib-cr5` (the ciprofloxacin-acetylating aminoglycoside enzyme —
+a genuine mechanism), then `dfrA14`, `blaCTX-M-15`, `mph(A)`, `dfrA12`, `pcoE` —
+trimethoprim, cephalosporin, macrolide and copper-resistance genes that have
+nothing to do with quinolones. They are co-carriage markers: passengers on the
+same plasmids and in the same multi-drug-resistant clones. 14 of the top 50
+features match a curated ciprofloxacin mechanism; the rest are correlates.
+
+A model that predicts well partly from co-carriage is still useful and still
+honest about it — but it will degrade wherever that co-carriage pattern differs,
+which is the failure mode a geographically distinct validation set would expose
+and this one does not.
+
+### The `known_genes` baseline fails, informatively
+
+| Baseline | AUROC | Sensitivity | Specificity |
+|---|---|---|---|
+| `majority` | 0.500 | 1.00 | 0.00 |
+| `known_genes` | 0.517 | 1.00 | 0.03 |
+
+"Call it resistant if any curated ciprofloxacin determinant is present" calls
+almost everything resistant. The reason is specific to this organism:
+*oqxAB*, on the curated list as an efflux pump, is **intrinsic** to
+*K. pneumoniae* — `oqxA` is present in 567 of 708 genomes, including most
+susceptible ones. The rule's specificity collapses to 3%.
+
+This is why the baseline is in the pipeline. On the simulated data the same
+baseline reaches 0.855 under grouping and looks like a serious competitor to the
+model; on real *K. pneumoniae* it is barely above a coin flip. A presence/absence
+rule cannot distinguish an intrinsic gene from an acquired one, and the learned
+model clears it by 0.39 AUROC.
+
+## What still did not run
 
 | Stage | Status |
 |---|---|
-| `01_fetch` | ran |
-| `03_features` population clustering | ran |
-| `02_annotate` | **blocked** — no AMRFinderPlus, RGI, Bakta or Prokka installed |
-| `03_features` gene presence/absence | **blocked** — no Panaroo or Roary |
+| `01_fetch`, `02_annotate`, `04`–`06` | ran on all 708 genomes |
+| `03_features` AMR determinants | ran — 505 features |
+| `03_features` gene presence/absence | **blocked** — Panaroo has no osx-arm64 build |
 | `03_features` k-mers | **blocked** — see below |
-| `04`–`06` | blocked, no features |
+
+So the real-data numbers above rest on curated determinants only. The pan-genome
+and k-mer feature sets, which is where a model could find mechanisms not already
+in a curated database, remain untested on real data.
 
 The k-mer matrix is blocked by memory, not by a missing tool. Each assembly
 yields about 5.5M canonical 31-mers; across 708 real genomes the union runs to
@@ -93,9 +169,9 @@ a dictionary of strings. The test profile's built-in counter exists so the
 pipeline runs without bioconda, not so it scales — `unitig-counter` or DBGWAS is
 the real answer, and `config.yaml` already defaults to it.
 
-Running the modelling stages needs a bioconda environment (`environment.yml`),
-which on this machine means an osx-64 environment under Rosetta, plus the
-AMRFinderPlus database.
+`ncbi-amrfinderplus` 4.2.22 and `mash` 2.3 install natively on osx-arm64;
+`panaroo`, `prokka` and `unitig-counter` do not, and need an osx-64 environment
+under Rosetta. The AMRFinderPlus database is a separate `amrfinder -u`.
 
 ## What the real API cost
 

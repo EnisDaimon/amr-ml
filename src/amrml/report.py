@@ -410,6 +410,22 @@ def _tidy(frame: pd.DataFrame) -> pd.DataFrame:
     return out
 
 
+
+def _importance_columns(importance: pd.DataFrame) -> pd.DataFrame:
+    """Pick the importance columns worth printing.
+
+    ``maps_to`` is only populated when a reference FASTA is configured; left in
+    without one it renders as a column of ``nan``, which reads like a failure
+    rather than a feature that was never switched on.
+    """
+    columns = ["feature", "importance", "direction"]
+    if "maps_to" in importance.columns and (
+        importance["maps_to"].fillna("").astype(str).str.strip().ne("").any()
+    ):
+        columns.append("maps_to")
+    missing = [column for column in columns if column not in importance.columns]
+    return importance if missing else importance[columns]
+
 def _table(frame: pd.DataFrame, max_rows: int = 40, transpose: bool = False) -> str:
     if frame is None or frame.empty:
         return "_no rows_\n"
@@ -419,7 +435,10 @@ def _table(frame: pd.DataFrame, max_rows: int = 40, transpose: bool = False) -> 
         return tidy.to_markdown(index=False) + "\n"
 
     shown = _tidy(frame.head(max_rows))
-    body = shown.to_markdown(index=False, floatfmt=".4f")
+    # tabulate applies a scalar floatfmt to integer columns too, so a cluster
+    # id renders as `71.0000`. Give it one format per column instead.
+    floatfmt = ["g" if dtype.kind in "iub" else ".4f" for dtype in shown.dtypes]
+    body = shown.to_markdown(index=False, floatfmt=floatfmt)
     if len(frame) > max_rows:
         body += f"\n\n_{len(frame) - max_rows} further row(s) omitted._"
     return body + "\n"
@@ -565,12 +584,7 @@ def write_report(
         "",
         "## Interpretation",
         "",
-        _table(
-            importance[["feature", "importance", "direction", "maps_to"]]
-            if "maps_to" in importance.columns
-            else importance,
-            max_rows=25,
-        ),
+        _table(_importance_columns(importance), max_rows=25),
         "",
         "### Concordance with known mechanisms",
         "",

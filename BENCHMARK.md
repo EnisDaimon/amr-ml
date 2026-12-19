@@ -2,35 +2,70 @@
 
 ## Real data: 708 *K. pneumoniae* genomes
 
-The honest headline. A lineage-only model — one-hot cluster membership, nothing
-biological — measured on real BV-BRC genomes:
+The whole pipeline, run end to end on real BV-BRC assemblies: 708 genomes
+(365 R / 343 S), 206 lineage clusters, 505 curated AMR determinants as features,
+ciprofloxacin.
 
-| Cross-validation | AUROC |
-|---|---|
-| Random K-fold | 0.908 |
-| Phylogeny-aware | 0.500 |
+| Model | Random K-fold | Phylogeny-aware | Optimism |
+|---|---|---|---|
+| Gradient boosting | 0.9738 ± 0.012 | 0.9057 ± 0.105 | 0.068 |
+| Logistic regression | 0.9687 ± 0.018 | **0.9241 ± 0.100** | 0.045 |
+| `known_genes` baseline | 0.5175 | 0.5173 | — |
+| `majority` baseline | 0.5000 | 0.5000 | — |
+| Lineage identity alone | 0.9077 | 0.5000 | 0.408 |
 
-185 of 206 lineage clusters are phenotypically pure, holding 61% of the
-collection; lineage and phenotype are associated at Cramér's V = 0.85. The
-modelling stages have **not** been run on real data — they need bioconda tools
-this machine does not have. Full account, including six bugs the live API
-exposed and a cluster threshold that silently disabled the grouped folds, in
-[`docs/pilot.md`](docs/pilot.md).
+Read the table from the bottom up. **Lineage identity alone scores 0.908 under
+random folds** — no genes, no k-mers, nothing biological, just a one-hot
+indicator of which clonal cluster a genome belongs to. Any random-CV number
+below that is worth nothing, and the gradient boosting model's 0.974 is worth
+only what it adds on top.
+
+Grouping the folds by lineage settles it: the gene-based model holds at 0.91–0.92
+while the lineage-only model falls to chance. Curated determinants transfer
+across lineages; clone membership does not. The optimism gap for the real model
+is 0.045–0.068, far smaller than the 0.408 the lineage baseline suggested was
+available — but the standard deviation across grouped folds is 0.10 against 0.018
+under random folds, so a single grouped estimate is much less stable than the
+random one looks.
+
+Two findings worth the run on their own:
+
+- **The top coefficient is `parC_S80I`**, by a factor of four over anything else
+  — the canonical quinolone-resistance-determining-region substitution. Alone it
+  gives 88% sensitivity and 86% specificity. Below it sit `aac(6')-Ib-cr5` (a
+  real mechanism) and then `dfrA14`, `blaCTX-M-15`, `mph(A)` — co-carriage
+  markers with no quinolone role.
+- **The `known_genes` baseline fails on this organism**, at 0.517 with 3%
+  specificity, because *oqxAB* is intrinsic to *K. pneumoniae* and present in
+  567 of 708 genomes. A presence/absence rule over a curated list cannot tell an
+  intrinsic pump from an acquired one. On simulated data the same baseline looks
+  strong (0.855 grouped); here it is a coin flip.
+
+Caveats this run does not clear: one drug, one species, one database, curated
+determinants only (no pan-genome, no k-mers — Panaroo and unitig-counter have no
+osx-arm64 build), and no geographically held-out validation set. Full account,
+including six bugs the live API exposed and a cluster threshold that silently
+disabled the grouped folds, in [`docs/pilot.md`](docs/pilot.md).
+
+Report and figures, committed verbatim: [`docs/pilot-report/`](docs/pilot-report/report.md).
+
+**Cost.** 750 genomes downloaded in ~30 min (3.9 GB), MinHash sketching of 708
+assemblies on 5 workers, 708 AMRFinderPlus runs in 5h 46m on 8 cores
+(2 threads × 4 concurrent), modelling 6 min. Apple silicon, 16 GB.
 
 
 ## What has and has not been measured
 
 | | |
 |---|---|
-| **Measured** | the full pipeline on 120 simulated genomes — both CV schemes, both models, both baselines, every stage under Snakemake |
-| **Not measured** | any real BV-BRC collection; Bakta/AMRFinderPlus throughput; `unitig-counter`; scaling past a few hundred genomes |
+| **Measured** | the full pipeline on 120 simulated genomes and on 708 real *K. pneumoniae* genomes — both CV schemes, both models, both baselines, every stage under Snakemake |
+| **Not measured** | pan-genome or k-mer features on real data; Bakta/Prokka; `unitig-counter`; a second drug or species; scaling past ~1,000 genomes |
 
-Every number on this page comes from the **simulated** test profile. That is a
+Every number in the rest of this page comes from the **simulated** test profile. That is a
 deliberate choice rather than a shortcut: simulation is the only setting in
 which the true causal features are known, so it is the only setting in which the
 pipeline's central claim about cross-validation can be checked rather than
-asserted. It is not evidence that the pipeline predicts resistance well on real
-isolates, and nothing here should be read that way.
+asserted. For evidence on real isolates, see the section above.
 
 **Environment.** Python 3.13.5, scikit-learn 1.10.0, numpy 2.3, pandas 2.3,
 `snakemake --profile workflow/profiles/test` (4 cores), Apple silicon. Every
