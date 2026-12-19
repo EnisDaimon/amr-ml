@@ -163,8 +163,8 @@
   }
  },
  "environment": {
-  "generated_utc": "2026-12-19T08:17:55+00:00",
-  "git_revision": "unknown",
+  "generated_utc": "2026-12-19T08:19:13+00:00",
+  "git_revision": "05cb70a",
   "python": "3.13.9",
   "platform": "macOS-27.3-arm64-arm-64bit-Mach-O",
   "version_numpy": "2.5.5",

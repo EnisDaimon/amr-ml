@@ -1,6 +1,6 @@
 # AMR prediction report — ciprofloxacin
 
-Generated 2026-12-19T08:17:55+00:00 · revision `unknown`
+Generated 2026-12-19T08:19:13+00:00 · revision `05cb70a`
 
 ## Headline
 
@@ -8,9 +8,17 @@ Random K-fold reports **AUROC 0.779** for `logistic_regression`; grouping folds 
 
 ## Dataset
 
-|   genomes |   features |   resistant |   susceptible |   resistance_rate |   clusters |   largest_cluster |   singleton_clusters |   feature_density |
-|----------:|-----------:|------------:|--------------:|------------------:|-----------:|------------------:|---------------------:|------------------:|
-|  120.0000 | 12751.0000 |     77.0000 |       43.0000 |            0.6417 |    14.0000 |           34.0000 |               1.0000 |            0.6086 |
+| field              |      value |
+|:-------------------|-----------:|
+| genomes            |   120      |
+| features           | 12751      |
+| resistant          |    77      |
+| susceptible        |    43      |
+| resistance_rate    |     0.6417 |
+| clusters           |    14      |
+| largest_cluster    |    34      |
+| singleton_clusters |     1      |
+| feature_density    |     0.6086 |
 
 
 ### Population structure
@@ -41,13 +49,15 @@ Nested cross-validation: hyperparameters tuned in an inner loop that uses the sa
 
 The tables below average AUROC over the outer folds. The ROC and precision-recall figures instead pool every out-of-fold prediction into one curve, so their AUC will not match the table exactly — a pooled curve weights large folds more heavily and is sensitive to scores being incomparable between folds.
 
-| model               | scheme          |   auroc_mean |   auroc_std |   auprc_mean |   auprc_std |   accuracy_mean |   accuracy_std |   balanced_accuracy_mean |   balanced_accuracy_std |   f1_mean |   f1_std |   mcc_mean |   mcc_std |   sensitivity_mean |   sensitivity_std |   specificity_mean |   specificity_std |   very_major_error_mean |   very_major_error_std |   major_error_mean |   major_error_std |   folds | inner_scheme    |   runtime_seconds |
-|:--------------------|:----------------|-------------:|------------:|-------------:|------------:|----------------:|---------------:|-------------------------:|------------------------:|----------:|---------:|-----------:|----------:|-------------------:|------------------:|-------------------:|------------------:|------------------------:|-----------------------:|-------------------:|------------------:|--------:|:----------------|------------------:|
-| gradient_boosting   | phylogeny_aware |       0.7015 |      0.1631 |       0.8102 |      0.1122 |          0.4799 |         0.1511 |                   0.5596 |                  0.0200 |    0.5201 |   0.2343 |     0.1872 |    0.0613 |             0.6760 |            0.3772 |             0.4432 |            0.3556 |                  0.3240 |                 0.3772 |             0.5568 |            0.3556 |       4 | phylogeny_aware |            1.7100 |
-| logistic_regression | phylogeny_aware |       0.5561 |      0.1422 |       0.6310 |      0.1900 |          0.4210 |         0.0727 |                   0.4906 |                  0.0103 |    0.4034 |   0.2378 |    -0.0163 |    0.0171 |             0.5015 |            0.3617 |             0.4798 |            0.3606 |                  0.4985 |                 0.3617 |             0.5202 |            0.3606 |       4 | phylogeny_aware |            1.7600 |
-| gradient_boosting   | random          |       0.8944 |      0.1313 |       0.9396 |      0.0762 |          0.8000 |         0.1453 |                   0.8184 |                  0.1318 |    0.8171 |   0.1448 |     0.6262 |    0.2667 |             0.7526 |            0.1881 |             0.8841 |            0.0986 |                  0.2474 |                 0.1881 |             0.1159 |            0.0986 |       4 | random          |            1.7600 |
-| logistic_regression | random          |       0.7791 |      0.0859 |       0.8776 |      0.0530 |          0.6833 |         0.0687 |                   0.6557 |                  0.0709 |    0.7523 |   0.0557 |     0.3178 |    0.1492 |             0.7546 |            0.0883 |             0.5568 |            0.1035 |                  0.2454 |                 0.0883 |             0.4432 |            0.1035 |       4 | random          |            1.2700 |
+| model               | scheme          |   auroc_mean |   auroc_std |   auprc_mean |   balanced_accuracy_mean |   sensitivity_mean |   specificity_mean |   very_major_error_mean |   major_error_mean |   folds | inner_scheme    |
+|:--------------------|:----------------|-------------:|------------:|-------------:|-------------------------:|-------------------:|-------------------:|------------------------:|-------------------:|--------:|:----------------|
+| gradient_boosting   | phylogeny_aware |       0.7015 |      0.1631 |       0.8102 |                   0.5596 |             0.6760 |             0.4432 |                  0.3240 |             0.5568 |       4 | phylogeny_aware |
+| logistic_regression | phylogeny_aware |       0.5561 |      0.1422 |       0.6310 |                   0.4906 |             0.5015 |             0.4798 |                  0.4985 |             0.5202 |       4 | phylogeny_aware |
+| gradient_boosting   | random          |       0.8944 |      0.1313 |       0.9396 |                   0.8184 |             0.7526 |             0.8841 |                  0.2474 |             0.1159 |       4 | random          |
+| logistic_regression | random          |       0.7791 |      0.0859 |       0.8776 |                   0.6557 |             0.7546 |             0.5568 |                  0.2454 |             0.4432 |       4 | random          |
 
+
+Every metric, including standard deviations, is in `summary.csv`.
 
 ### Optimism from population structure
 
@@ -164,8 +174,8 @@ snakemake --profile workflow/profiles/test   # the run in this report, if test p
 
 | key                | value                             |
 |:-------------------|:----------------------------------|
-| generated_utc      | 2026-12-19T08:17:55+00:00         |
-| git_revision       | unknown                           |
+| generated_utc      | 2026-12-19T08:19:13+00:00         |
+| git_revision       | 05cb70a                           |
 | python             | 3.13.9                            |
 | platform           | macOS-27.3-arm64-arm-64bit-Mach-O |
 | version_numpy      | 2.5.5                             |
