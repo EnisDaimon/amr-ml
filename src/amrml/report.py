@@ -419,10 +419,11 @@ def _importance_columns(importance: pd.DataFrame) -> pd.DataFrame:
     rather than a feature that was never switched on.
     """
     columns = ["feature", "importance", "direction"]
-    if "maps_to" in importance.columns and (
-        importance["maps_to"].fillna("").astype(str).str.strip().ne("").any()
-    ):
-        columns.append("maps_to")
+    if "maps_to" in importance.columns:
+        # An all-missing column is float64, so it cannot be filled with "".
+        values = importance["maps_to"].dropna().astype(str).str.strip()
+        if values.ne("").any():
+            columns.append("maps_to")
     missing = [column for column in columns if column not in importance.columns]
     return importance if missing else importance[columns]
 
