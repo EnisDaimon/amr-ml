@@ -1,0 +1,66 @@
+# Test profile configuration: simulated genomes, no network, no bioconda.
+#
+# Only the keys that differ from config.yaml appear here; the rest is inherited
+# through `extends`, so the two cannot drift apart.
+
+extends: config.yaml
+
+project:
+  workdir: work/test
+
+data:
+  source: simulated
+  min_per_class: 5
+  simulate:
+    # Enough lineages that grouped folds still have both classes on each side;
+    # with only a handful, resistance concentrates in one fold and the inner
+    # loop degrades to random splits.
+    n_genomes: 120
+    n_lineages: 14
+    genome_length: 20000
+    n_contigs: 3
+    n_accessory_genes: 40
+    # One lineage is resistant for no mechanistic reason; this is the signal
+    # that random K-fold mistakes for skill.
+    confounded_lineage_effect: 7.0
+    confounded_carriage: 0.05
+
+qc:
+  # Simulated assemblies are ~20 kb, not 5 Mb.
+  min_n50: 1000
+  min_genome_length: 10000
+  max_genome_length: 200000
+  min_completeness: null
+  max_contamination: null
+
+features:
+  types: [gene_pa, kmer, amr_gene]
+  kmer:
+    k: 21
+    tool: builtin
+    min_frequency: 0.05
+    max_frequency: 0.95
+    max_features: 20000
+  pangenome:
+    min_frequency: 0.02
+    core_threshold: 0.98
+
+population:
+  sketch_k: 21
+  sketch_size: 400
+  cluster_threshold: 0.012
+
+model:
+  grid_scale: small
+  select_k: 2000
+  cv:
+    outer_folds: 4
+    inner_folds: 2
+    schemes: [random, phylogeny_aware]
+
+interpret:
+  top_n: 30
+  shap_max_samples: 80
+
+report:
+  outdir: results/test

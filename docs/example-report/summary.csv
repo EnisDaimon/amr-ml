@@ -1,0 +1,5 @@
+model,scheme,auroc_mean,auroc_std,auprc_mean,auprc_std,accuracy_mean,accuracy_std,balanced_accuracy_mean,balanced_accuracy_std,f1_mean,f1_std,mcc_mean,mcc_std,sensitivity_mean,sensitivity_std,specificity_mean,specificity_std,very_major_error_mean,very_major_error_std,major_error_mean,major_error_std,folds,inner_scheme,runtime_seconds
+gradient_boosting,phylogeny_aware,0.7015,0.1631,0.8102,0.1122,0.4799,0.1511,0.5596,0.02,0.5201,0.2343,0.1872,0.0613,0.676,0.3772,0.4432,0.3556,0.324,0.3772,0.5568,0.3556,4,phylogeny_aware,1.71
+logistic_regression,phylogeny_aware,0.5561,0.1422,0.631,0.19,0.421,0.0727,0.4906,0.0103,0.4034,0.2378,-0.0163,0.0171,0.5015,0.3617,0.4798,0.3606,0.4985,0.3617,0.5202,0.3606,4,phylogeny_aware,1.76
+gradient_boosting,random,0.8944,0.1313,0.9396,0.0762,0.8,0.1453,0.8184,0.1318,0.8171,0.1448,0.6262,0.2667,0.7526,0.1881,0.8841,0.0986,0.2474,0.1881,0.1159,0.0986,4,random,1.76
+logistic_regression,random,0.7791,0.0859,0.8776,0.053,0.6833,0.0687,0.6557,0.0709,0.7523,0.0557,0.3178,0.1492,0.7546,0.0883,0.5568,0.1035,0.2454,0.0883,0.4432,0.1035,4,random,1.27

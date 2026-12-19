@@ -1,0 +1,93 @@
+# amr-ml — pipeline configuration
+#
+# Every stage reads this file; nothing is hard-coded in the scripts. A profile
+# overrides only what it changes via `extends:` (see config.test.yaml).
+
+project:
+  name: amr-ml
+  seed: 42
+  workdir: work           # intermediate files; safe to delete
+
+data:
+  source: bvbrc           # bvbrc | simulated
+  species: Klebsiella pneumoniae
+  taxon_id: 573           # K. pneumoniae; 562 for E. coli
+  antibiotic: ciprofloxacin
+  max_genomes: 5000
+  # Refuse to run on a collection too small or too imbalanced to learn from.
+  min_per_class: 100
+
+qc:
+  max_contigs: 500
+  min_n50: 20000
+  min_genome_length: 4500000
+  max_genome_length: 7000000
+  min_completeness: 95.0    # CheckM, when the metadata provides it
+  max_contamination: 5.0
+
+annotate:
+  tool: bakta               # bakta | prokka
+  genus: Klebsiella
+  # bakta_db: /path/to/bakta/db     # required when tool == bakta
+  threads: 8
+  amr:
+    amrfinder: true
+    rgi: false              # slower; enable for CARD-based mechanism calls
+    organism: Klebsiella_pneumoniae
+
+features:
+  types: [gene_pa, kmer, amr_gene]
+  pangenome:
+    tool: panaroo           # panaroo | roary
+    min_frequency: 0.01     # drop genes seen in <1% of genomes
+    core_threshold: 0.99    # and core genes, which cannot discriminate
+  kmer:
+    k: 31
+    tool: unitig-counter    # unitig-counter | builtin
+    min_frequency: 0.05
+    max_frequency: 0.95
+    # A memory backstop, not a feature selector. It ranks by variance, which
+    # discards rare features first — including rare resistance determinants —
+    # so it should not normally bind. Identical k-mer patterns are collapsed
+    # before it applies; if it still triggers, raise min_frequency or switch to
+    # unitigs rather than lowering this.
+    max_features: 200000
+
+population:
+  # Lineage clusters define the groups that phylogeny-aware CV folds respect.
+  sketch_k: 21
+  sketch_size: 1000
+  linkage: average
+  cluster_threshold: 0.02   # Mash distance; ~2% nucleotide divergence
+
+model:
+  targets: [logistic_regression, gradient_boosting]
+  class_weight: balanced
+  select_k: 5000            # chi2 screen inside the boosting pipeline
+  grid_scale: default       # default | small
+  cv:
+    outer_folds: 5
+    inner_folds: 3
+    schemes: [random, phylogeny_aware]
+
+interpret:
+  top_n: 50
+  shap_max_samples: 500
+  # reference_fasta: resources/reference_genes.fasta
+  # Established ciprofloxacin resistance determinants, used to judge whether
+  # the model rediscovered known biology or learned the database's structure.
+  known_genes:
+    - gyrA
+    - parC
+    - parE
+    - qnrA
+    - qnrB
+    - qnrS
+    - qnrD
+    - aac(6')-Ib-cr
+    - oqxA
+    - oqxB
+    - qepA
+
+report:
+  outdir: results

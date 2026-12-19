@@ -1,0 +1,29 @@
+# The smallest run that still exercises all six stages, for the end-to-end test.
+extends: ../config.test.yaml
+
+project:
+  workdir: work/pytest
+
+data:
+  simulate:
+    n_genomes: 40
+    n_lineages: 8
+    genome_length: 8000
+    n_accessory_genes: 15
+
+features:
+  kmer:
+    max_features: 2000
+
+model:
+  select_k: 500
+  cv:
+    outer_folds: 3
+    inner_folds: 2
+
+interpret:
+  top_n: 15
+  shap_max_samples: 20
+
+report:
+  outdir: results/pytest

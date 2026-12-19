@@ -1,0 +1,29 @@
+# Pipeline intermediates and results
+work/
+results/*
+!results/.gitkeep
+.snakemake/
+
+# Downloaded references and databases (test data is simulated, never committed)
+resources/db/
+*.fna
+*.fasta
+*.gff3
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store

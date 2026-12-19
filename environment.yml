@@ -1,0 +1,42 @@
+# Full environment, including the bioinformatics tools a real run needs.
+#
+#   conda env create -f environment.yml && conda activate amr-ml
+#
+# The test profile needs none of the bioconda packages: `pip install -e .`
+# plus the Python dependencies is enough to run `--profile test`.
+name: amr-ml
+channels:
+  - conda-forge
+  - bioconda
+dependencies:
+  - python=3.11
+
+  # Pipeline
+  - snakemake-minimal>=8.0
+  - pyyaml>=6.0
+
+  # Analysis
+  - numpy>=1.24
+  - pandas>=2.0
+  - scipy>=1.10
+  - scikit-learn>=1.5
+  - matplotlib>=3.7
+  - tabulate>=0.9
+  - shap>=0.44
+  - biopython>=1.81
+
+  # Genomics
+  - ncbi-amrfinderplus>=3.12
+  - bakta>=1.9
+  - prokka>=1.14
+  - panaroo>=1.4
+  - mash>=2.3
+  - unitig-counter>=1.1
+  - blast>=2.14
+  - quast>=5.2
+  - checkm-genome>=1.2
+
+  # Development
+  - pytest>=7.4
+  - pytest-cov>=4.1
+  - ruff>=0.5

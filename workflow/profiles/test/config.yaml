@@ -1,0 +1,13 @@
+# Snakemake settings for the test profile.
+#
+#   snakemake --profile workflow/profiles/test
+#
+# `config_path` points the pipeline at config.test.yaml, which switches the run
+# to simulated genomes: no network, no bioconda, finishes in under a minute.
+
+cores: 4
+config:
+  - config_path=config.test.yaml
+printshellcmds: true
+rerun-incomplete: true
+keep-going: false

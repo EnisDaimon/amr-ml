@@ -1,0 +1,31 @@
+feature	importance	effect	method	direction	maps_to	mapped
+kmer:AAAACCACGGACGAACTCCAA	0.06638176638176636	0.06638176638176636	permutation	unknown	gyrA_S83L	True
+kmer:AAAACTTGTGGTGGCCTTGGT	0.0586894586894587	0.0586894586894587	permutation	unknown	qnrS1	True
+kmer:AAGAAATCGCACATACTGCGT	0.0012820512820512996	0.0012820512820512996	permutation	unknown		False
+kmer:ACGGCCAGGCCTCACCTGCAG	0.00014245014245015675	0.00014245014245015675	permutation	unknown		False
+kmer:ATGGGCATTAAGAGTCCTCAA	0.0	0.0	permutation	unknown		False
+kmer:ATGGGTCCCCGAGCCCCCAAA	0.0	0.0	permutation	unknown		False
+kmer:ATGGTCAAAATCTGGCTATCC	0.0	0.0	permutation	unknown		False
+kmer:ATGGTCCATCTCTTCCTAACG	0.0	0.0	permutation	unknown		False
+kmer:ATGGTGGTGGTTGCGTGAGGC	0.0	0.0	permutation	unknown		False
+gene:group_011	0.0	0.0	permutation	unknown		False
+kmer:ATGTACAGGCTGCACTCTGGC	0.0	0.0	permutation	unknown		False
+kmer:ATGTAGGCACTCGCCGTTAAT	0.0	0.0	permutation	unknown		False
+kmer:ATGTATAACTGGCTGCTCTTC	0.0	0.0	permutation	unknown		False
+kmer:ATGTATATCTAACGAAGGAGC	0.0	0.0	permutation	unknown		False
+kmer:ATGTATCAGCTCCACATACAT	0.0	0.0	permutation	unknown		False
+kmer:ATGTCATAGTTGCCGTAGTGC	0.0	0.0	permutation	unknown		False
+kmer:ATGTCGCTACGAGGGTTCTTG	0.0	0.0	permutation	unknown		False
+kmer:ATGGGGCGGCTGGACCCCTCA	0.0	0.0	permutation	unknown		False
+kmer:ATGGCATTGCGTACACTTCGG	0.0	0.0	permutation	unknown		False
+kmer:ATGGCTTCGAAGATCTGGAAT	0.0	0.0	permutation	unknown		False
+kmer:ATGGCATATACCGATACGTTG	0.0	0.0	permutation	unknown		False
+kmer:ATGGATATTAGACCCGAATTA	0.0	0.0	permutation	unknown		False
+kmer:ATGGATATTAGACCCGAAATA	0.0	0.0	permutation	unknown		False
+kmer:ATGGAGAGAAGAACTGTGGCG	0.0	0.0	permutation	unknown		False
+kmer:ATGGAATCGCCATTACGCGCA	0.0	0.0	permutation	unknown		False
+kmer:ATGCTGGAGGTCGCAATGCGA	0.0	0.0	permutation	unknown		False
+kmer:ATGCTCTACTCCTGAAGCAGC	0.0	0.0	permutation	unknown		False
+kmer:ATGCTAGGTAGTTATCCAACA	0.0	0.0	permutation	unknown		False
+kmer:ATGCGTATCCCCACGGGCTTG	0.0	0.0	permutation	unknown		False
+kmer:ATGCGCCCGGAATGTCCCGCG	0.0	0.0	permutation	unknown		False

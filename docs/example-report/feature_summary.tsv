@@ -1,0 +1,5 @@
+kind	genomes	features
+gene	120	40
+kmer	120	12705
+amr_gene	120	6
+combined	120	12751

@@ -1,0 +1,56 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "amrml"
+version = "0.1.0"
+description = "Antimicrobial resistance prediction from bacterial genomes, with phylogeny-aware validation"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+dependencies = [
+    "numpy>=1.24",
+    "pandas>=2.0",
+    "scipy>=1.10",
+    "scikit-learn>=1.5",   # HistGradientBoostingClassifier(class_weight=...)
+    "matplotlib>=3.7",
+    "pyyaml>=6.0",
+    "tabulate>=0.9",       # DataFrame.to_markdown in the report
+]
+
+[project.optional-dependencies]
+interpret = ["shap>=0.44"]
+bio = ["biopython>=1.81"]
+workflow = ["snakemake>=8.0"]
+dev = ["pytest>=7.4", "pytest-cov>=4.1", "ruff>=0.5"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "-ra --strict-markers"
+markers = ["slow: takes more than a few seconds"]
+filterwarnings = [
+    "error::DeprecationWarning:amrml.*",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+extend-exclude = ["work", "results"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "C4", "SIM"]
+ignore = [
+    "E501",  # long lines are reported by the formatter, not the linter
+    "B905",  # zip(strict=) is not available on the oldest supported Python
+]
+
+[tool.ruff.lint.per-file-ignores]
+# The stage scripts must adjust sys.path before importing amrml.
+"0*/*.py" = ["E402"]
+"scripts/*.py" = ["E402"]
+"tests/conftest.py" = ["E402"]

@@ -1,0 +1,272 @@
+# amr-ml
+
+Predicting antibiotic resistance from bacterial genomes — and measuring how much
+of the apparent accuracy is an artefact of who is in the database.
+
+A k-mer model trained on a public collection of *Klebsiella pneumoniae* genomes
+will happily report an AUROC near 0.95. Most of that number is usually not
+biology. Public genome databases are full of outbreak isolates: dozens of
+near-identical genomes from one clonal expansion, which a random train/test
+split scatters across both sides. The model recognises the lineage, not the
+mechanism, and is scored on genomes it has effectively already seen.
+
+This pipeline reports both numbers, side by side, for every model:
+
+- **random K-fold** — the usual, leaky protocol
+- **phylogeny-aware** — folds grouped by lineage cluster, so a model must
+  transfer to ancestry it has never encountered
+
+The difference between them is the headline output.
+
+> **Status.** The pipeline is complete and runs end to end, and all 78 tests
+> pass. The results shown below come from the **simulated** test profile, which
+> is the only setting where the true causal features are known and the claims
+> can therefore be checked. No large real BV-BRC run has been performed yet;
+> `config.yaml` is set up for one, and `BENCHMARK.md` records what has and has
+> not been measured.
+
+## Quickstart
+
+```bash
+git clone https://github.com/EnisDaimon/amr-ml.git && cd amr-ml
+```
+
+```bash
+pip install -e ".[dev,workflow]"
+```
+
+```bash
+snakemake --profile workflow/profiles/test
+```
+
+That runs all six stages on 150 simulated genomes in about two minutes, with no
+network access, no conda and no bioinformatics tools installed. It writes
+`results/test/latest/report.md`. Without Snakemake:
+
+```bash
+python scripts/run_pipeline.py --config config.test.yaml
+```
+
+For a real run, create the full environment and point it at a drug:
+
+```bash
+conda env create -f environment.yml && conda activate amr-ml
+```
+
+```bash
+snakemake --cores 16 --use-conda
+```
+
+## What the test profile shows
+
+The simulation plants three signals in the labels: two genuine determinants
+(a `qnrS1`-like acquired gene and a `gyrA` S83L-like point mutation) and one
+**confounder** — the largest lineage is resistant through ancestry alone, with
+almost no determinant carriage. That is a clonal outbreak as it appears in a
+real database.
+
+| Model | Random K-fold | Phylogeny-aware | Optimism |
+|---|---|---|---|
+| Gradient boosting | 0.894 | 0.702 | **−0.193** |
+| Logistic regression | 0.779 | 0.556 | **−0.223** |
+| `known_genes` baseline | 0.751 | **0.855** | — |
+
+AUROC, mean over 4 outer folds, 120 genomes in 14 lineages. Both models lose
+about 0.2 AUROC once folds stop leaking lineages, and logistic regression ends
+up barely above chance.
+
+And then the uncomfortable part: **the curated-gene rule beats both learned
+models under honest validation.** "Call it resistant if a known determinant is
+present" needs no training and no k-mer matrix, and here it transfers across
+lineages better than anything the models learned. Where resistance comes down to
+a handful of acquired genes, machine learning may have nothing to add over
+looking those genes up — and under random K-fold you would never find out.
+
+The rule cannot leak, because it does not learn, which is also the answer to the
+obvious objection: the grouped numbers are low because the models were leaking,
+not because grouping is unfair. [`BENCHMARK.md`](BENCHMARK.md) has the full
+tables, the error rates, and the environment they were produced in.
+
+The clustering recovers all 14 simulated lineages exactly, and the fold audit
+confirms no lineage appears on both sides of any grouped split.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    F["01_fetch<br/><small>BV-BRC metadata<br/>assemblies, QC</small>"]
+    A["02_annotate<br/><small>Bakta/Prokka<br/>AMRFinderPlus, RGI</small>"]
+    X["03_features<br/><small>pan-genome, unitigs<br/>lineage clusters</small>"]
+    M["04_model<br/><small>nested CV<br/>random vs grouped</small>"]
+    I["05_interpret<br/><small>SHAP, coefficients<br/>map k-mers to genes</small>"]
+    R["06_report<br/><small>figures, metrics<br/>versioned report</small>"]
+
+    F --> A --> X --> M --> I --> R
+    X -. "clusters.tsv<br/>(the CV groups)" .-> M
+```
+
+[`docs/architecture.md`](docs/architecture.md) has the full DAG, including why
+QC is a Snakemake checkpoint and where the labels are allowed to enter.
+
+## Repository layout
+
+```
+01_fetch/        metadata, downloads, quality control
+02_annotate/     annotation, AMRFinderPlus / RGI, pan-genome
+03_features/     feature matrices, population structure
+04_model/        nested cross-validation under each CV scheme
+05_interpret/    attribution and mapping back to known mechanisms
+06_report/       figures and the versioned report
+src/amrml/       the library the stage scripts are thin wrappers around
+workflow/        Snakemake rules, profiles, conda environments
+tests/           78 tests, including an end-to-end run
+config.yaml      every pipeline parameter
+config.test.yaml the test profile, as an `extends:` overlay
+```
+
+Each numbered directory has its own README stating inputs, outputs, the external
+tools it needs and the decisions worth knowing.
+
+## The cross-validation argument
+
+Three things have to be right for the grouped number to mean anything.
+
+**1. The groups must be real.** Lineages come from MinHash sketches → Mash
+distances → hierarchical clustering cut at ~2% nucleotide divergence, not from
+metadata labels. On the simulated collection this recovers the planted lineages
+exactly, which is checked by a test.
+
+**2. The folds must actually be clean.** `leakage.tsv` reports, per fold, how
+many clusters appear on both sides of the split. For a grouped scheme it must be
+zero, `train.py` refuses to start if it is not, and the number is printed in the
+report rather than asserted in prose.
+
+**3. Tuning must not leak either.** The inner hyperparameter loop uses the same
+scheme as the outer loop. Tuning on random inner folds while scoring on grouped
+outer folds puts the structure back in through the chosen hyperparameters. When
+grouping leaves too few usable inner folds, the code falls back to random ones
+and records that in the `inner_scheme` column — visible, not silent.
+
+Two further leaks are avoided by construction:
+
+- The chi-squared feature screen that precedes gradient boosting lives **inside**
+  the scikit-learn pipeline, so it is refitted on each training fold. Screening
+  once over the full matrix is the most common way this analysis goes wrong.
+- Only label-free filtering happens in stage 03. Frequency filters and
+  redundancy collapsing never see a phenotype.
+
+## Metrics
+
+Reported per fold, then summarised as mean ± SD:
+
+| Metric | Why it is here |
+|---|---|
+| AUROC | comparable across studies, and the number everyone quotes |
+| AUPRC | ROC flatters a model when resistance is rare |
+| Balanced accuracy, MCC | single figures that survive class imbalance |
+| Sensitivity / specificity | per-class recall |
+| **Very major error** | a resistant isolate called susceptible — the patient gets an antibiotic that will not work |
+| **Major error** | a susceptible isolate called resistant — a drug needlessly withheld |
+
+The two error rates are not interchangeable, which is why a single accuracy
+figure is not enough.
+
+Two baselines frame the results. `majority` is the floor. `known_genes` — call
+an isolate resistant when any curated determinant for this drug is present — is
+the rule a clinical microbiologist already applies without any machine learning,
+and a model that cannot beat it has earned nothing.
+
+## Configuration
+
+Everything is in `config.yaml`: species and taxon, antibiotic, QC thresholds,
+annotation tools, feature types and frequency filters, clustering threshold,
+model list, CV schemes and fold counts, and the known determinants used to judge
+concordance. Nothing is hard-coded in the scripts.
+
+A profile states only what it changes:
+
+```yaml
+# config.test.yaml
+extends: config.yaml
+data:
+  source: simulated
+```
+
+To switch drug or species, change two lines:
+
+```yaml
+data:
+  taxon_id: 562           # Escherichia coli
+  antibiotic: meropenem
+```
+
+## Results
+
+Each run writes `results/<utc-timestamp>_<antibiotic>/` and repoints
+`results/latest` at it — nothing is overwritten in place. Every report stamps
+the git revision, the Python and library versions, and the full configuration,
+so a figure can always be traced back to what produced it.
+[`docs/example-report/`](docs/example-report/) holds a committed example.
+
+## Testing
+
+```bash
+pytest -m "not slow"
+```
+
+```bash
+pytest
+```
+
+78 tests. The ones that matter most:
+
+- **`test_cv.py`** — grouped folds share no cluster; random folds demonstrably
+  do; every genome is tested exactly once; single-class folds are dropped.
+- **`test_optimism.py`** — the project's headline claim, executable: on a
+  collection with a confounded clonal expansion, random K-fold must score higher
+  than grouped folds, and the interpretation stage must recover the planted
+  determinants.
+- **`test_end_to_end.py`** — all six stages on 40 genomes, checking that each
+  stage's output is what the next one reads, that predictions cover every genome
+  once per configuration, and that a rerun gets its own directory.
+- **`test_metrics.py`** — the two error rates against a hand-built confusion
+  matrix.
+- **`test_models.py`** — every hyperparameter in every search grid is checked
+  against the installed scikit-learn, because version 1.10 removed
+  `LogisticRegression(penalty=…)` and a hard-coded grid failed only once a run
+  was already minutes in.
+
+CI runs the unit tests on Python 3.10 and 3.12, resolves the Snakemake DAG,
+executes the test profile, and uploads the resulting report as an artifact.
+
+## Limitations
+
+- **No large real run yet.** Every number in this README is from simulated data.
+- **Lineage clustering is all-pairs**, which gets uncomfortable past a few
+  thousand genomes. `mash dist` or PopPUNK output can be supplied with
+  `--distances`; the clustering threshold is a blunt instrument either way.
+- **The built-in k-mer counter is a fallback.** For real collections, use
+  `unitig-counter` or DBGWAS, which collapse the de Bruijn graph instead of
+  enumerating every k-mer.
+- **Exact-containment feature mapping is strict.** It suits simulated markers;
+  real unitigs need `blast_features`.
+- **One antibiotic at a time.** Cross-resistance between drugs is not modelled.
+- **BV-BRC field names change between releases.** If a query starts returning
+  empty frames, check the API docs before assuming the code is wrong.
+
+## References
+
+- BV-BRC — <https://www.bv-brc.org/> (the data API: `/api/genome`, `/api/genome_amr`)
+- Earle et al. 2016, *Identifying lineage effects when controlling for population
+  structure improves power in bacterial association studies*, Nat Microbiol
+- Lees et al. 2018, *pyseer: a comprehensive tool for microbial pangenome-wide
+  association studies*, Bioinformatics
+- Jaillard et al. 2018, *A fast and agnostic method for bacterial GWAS*
+  (DBGWAS), PLoS Genet
+- Feldgarden et al. 2021, AMRFinderPlus, Sci Rep
+- Ondov et al. 2016, *Mash: fast genome and metagenome distance estimation*,
+  Genome Biol
+
+## License
+
+MIT — see [LICENSE](LICENSE).

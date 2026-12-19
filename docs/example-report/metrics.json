@@ -1,0 +1,280 @@
+{
+ "antibiotic": "ciprofloxacin",
+ "dataset": {
+  "genomes": 120,
+  "features": 12751,
+  "resistant": 77,
+  "susceptible": 43,
+  "resistance_rate": 0.6417,
+  "clusters": 14,
+  "largest_cluster": 34,
+  "singleton_clusters": 1,
+  "feature_density": 0.6086
+ },
+ "summary": [
+  {
+   "model": "gradient_boosting",
+   "scheme": "phylogeny_aware",
+   "auroc_mean": 0.7015,
+   "auroc_std": 0.1631,
+   "auprc_mean": 0.8102,
+   "auprc_std": 0.1122,
+   "accuracy_mean": 0.4799,
+   "accuracy_std": 0.1511,
+   "balanced_accuracy_mean": 0.5596,
+   "balanced_accuracy_std": 0.02,
+   "f1_mean": 0.5201,
+   "f1_std": 0.2343,
+   "mcc_mean": 0.1872,
+   "mcc_std": 0.0613,
+   "sensitivity_mean": 0.676,
+   "sensitivity_std": 0.3772,
+   "specificity_mean": 0.4432,
+   "specificity_std": 0.3556,
+   "very_major_error_mean": 0.324,
+   "very_major_error_std": 0.3772,
+   "major_error_mean": 0.5568,
+   "major_error_std": 0.3556,
+   "folds": 4,
+   "inner_scheme": "phylogeny_aware",
+   "runtime_seconds": 1.71
+  },
+  {
+   "model": "logistic_regression",
+   "scheme": "phylogeny_aware",
+   "auroc_mean": 0.5561,
+   "auroc_std": 0.1422,
+   "auprc_mean": 0.631,
+   "auprc_std": 0.19,
+   "accuracy_mean": 0.421,
+   "accuracy_std": 0.0727,
+   "balanced_accuracy_mean": 0.4906,
+   "balanced_accuracy_std": 0.0103,
+   "f1_mean": 0.4034,
+   "f1_std": 0.2378,
+   "mcc_mean": -0.0163,
+   "mcc_std": 0.0171,
+   "sensitivity_mean": 0.5015,
+   "sensitivity_std": 0.3617,
+   "specificity_mean": 0.4798,
+   "specificity_std": 0.3606,
+   "very_major_error_mean": 0.4985,
+   "very_major_error_std": 0.3617,
+   "major_error_mean": 0.5202,
+   "major_error_std": 0.3606,
+   "folds": 4,
+   "inner_scheme": "phylogeny_aware",
+   "runtime_seconds": 1.76
+  },
+  {
+   "model": "gradient_boosting",
+   "scheme": "random",
+   "auroc_mean": 0.8944,
+   "auroc_std": 0.1313,
+   "auprc_mean": 0.9396,
+   "auprc_std": 0.0762,
+   "accuracy_mean": 0.8,
+   "accuracy_std": 0.1453,
+   "balanced_accuracy_mean": 0.8184,
+   "balanced_accuracy_std": 0.1318,
+   "f1_mean": 0.8171,
+   "f1_std": 0.1448,
+   "mcc_mean": 0.6262,
+   "mcc_std": 0.2667,
+   "sensitivity_mean": 0.7526,
+   "sensitivity_std": 0.1881,
+   "specificity_mean": 0.8841,
+   "specificity_std": 0.0986,
+   "very_major_error_mean": 0.2474,
+   "very_major_error_std": 0.1881,
+   "major_error_mean": 0.1159,
+   "major_error_std": 0.0986,
+   "folds": 4,
+   "inner_scheme": "random",
+   "runtime_seconds": 1.76
+  },
+  {
+   "model": "logistic_regression",
+   "scheme": "random",
+   "auroc_mean": 0.7791,
+   "auroc_std": 0.0859,
+   "auprc_mean": 0.8776,
+   "auprc_std": 0.053,
+   "accuracy_mean": 0.6833,
+   "accuracy_std": 0.0687,
+   "balanced_accuracy_mean": 0.6557,
+   "balanced_accuracy_std": 0.0709,
+   "f1_mean": 0.7523,
+   "f1_std": 0.0557,
+   "mcc_mean": 0.3178,
+   "mcc_std": 0.1492,
+   "sensitivity_mean": 0.7546,
+   "sensitivity_std": 0.0883,
+   "specificity_mean": 0.5568,
+   "specificity_std": 0.1035,
+   "very_major_error_mean": 0.2454,
+   "very_major_error_std": 0.0883,
+   "major_error_mean": 0.4432,
+   "major_error_std": 0.1035,
+   "folds": 4,
+   "inner_scheme": "random",
+   "runtime_seconds": 1.27
+  }
+ ],
+ "optimism": [
+  {
+   "model": "logistic_regression",
+   "random": 0.7791,
+   "phylogeny_aware": 0.5561,
+   "optimism": 0.223
+  },
+  {
+   "model": "gradient_boosting",
+   "random": 0.8944,
+   "phylogeny_aware": 0.7015,
+   "optimism": 0.1929
+  }
+ ],
+ "concordance": {
+  "top_n": 30,
+  "known_mechanism_features": 2,
+  "known_mechanism_fraction": 0.067,
+  "recovered_genes": [
+   "gyrA_S83L",
+   "qnrS1"
+  ],
+  "unexplained_top_features": [
+   "kmer:AAGAAATCGCACATACTGCGT",
+   "kmer:ACGGCCAGGCCTCACCTGCAG",
+   "kmer:ATGGGCATTAAGAGTCCTCAA",
+   "kmer:ATGGGTCCCCGAGCCCCCAAA",
+   "kmer:ATGGTCAAAATCTGGCTATCC",
+   "kmer:ATGGTCCATCTCTTCCTAACG",
+   "kmer:ATGGTGGTGGTTGCGTGAGGC",
+   "gene:group_011",
+   "kmer:ATGTACAGGCTGCACTCTGGC",
+   "kmer:ATGTAGGCACTCGCCGTTAAT"
+  ],
+  "model": "gradient_boosting",
+  "params": {
+   "clf__learning_rate": 0.1,
+   "clf__max_iter": 60,
+   "clf__max_leaf_nodes": 15
+  }
+ },
+ "environment": {
+  "generated_utc": "2026-12-19T08:17:55+00:00",
+  "git_revision": "unknown",
+  "python": "3.13.9",
+  "platform": "macOS-27.3-arm64-arm-64bit-Mach-O",
+  "version_numpy": "2.5.5",
+  "version_pandas": "3.1.2",
+  "version_sklearn": "1.10.0",
+  "version_scipy": "1.18.1",
+  "version_matplotlib": "3.11.2"
+ },
+ "config": {
+  "project": {
+   "name": "amr-ml",
+   "seed": 42,
+   "workdir": "work/test"
+  },
+  "data": {
+   "source": "simulated",
+   "species": "Klebsiella pneumoniae",
+   "taxon_id": 573,
+   "antibiotic": "ciprofloxacin",
+   "max_genomes": 5000,
+   "min_per_class": 5,
+   "simulate": {
+    "n_genomes": 120,
+    "n_lineages": 14,
+    "genome_length": 20000,
+    "n_contigs": 3,
+    "n_accessory_genes": 40,
+    "confounded_lineage_effect": 7.0,
+    "confounded_carriage": 0.05
+   }
+  },
+  "qc": {
+   "max_contigs": 500,
+   "min_n50": 1000,
+   "min_genome_length": 10000,
+   "max_genome_length": 200000,
+   "min_completeness": null,
+   "max_contamination": null
+  },
+  "annotate": {
+   "tool": "bakta",
+   "genus": "Klebsiella",
+   "threads": 8,
+   "amr": {
+    "amrfinder": true,
+    "rgi": false,
+    "organism": "Klebsiella_pneumoniae"
+   }
+  },
+  "features": {
+   "types": [
+    "gene_pa",
+    "kmer",
+    "amr_gene"
+   ],
+   "pangenome": {
+    "tool": "panaroo",
+    "min_frequency": 0.02,
+    "core_threshold": 0.98
+   },
+   "kmer": {
+    "k": 21,
+    "tool": "builtin",
+    "min_frequency": 0.05,
+    "max_frequency": 0.95,
+    "max_features": 20000
+   }
+  },
+  "population": {
+   "sketch_k": 21,
+   "sketch_size": 400,
+   "linkage": "average",
+   "cluster_threshold": 0.012
+  },
+  "model": {
+   "targets": [
+    "logistic_regression",
+    "gradient_boosting"
+   ],
+   "class_weight": "balanced",
+   "select_k": 2000,
+   "grid_scale": "small",
+   "cv": {
+    "outer_folds": 4,
+    "inner_folds": 2,
+    "schemes": [
+     "random",
+     "phylogeny_aware"
+    ]
+   }
+  },
+  "interpret": {
+   "top_n": 30,
+   "shap_max_samples": 80,
+   "known_genes": [
+    "gyrA",
+    "parC",
+    "parE",
+    "qnrA",
+    "qnrB",
+    "qnrS",
+    "qnrD",
+    "aac(6')-Ib-cr",
+    "oqxA",
+    "oqxB",
+    "qepA"
+   ]
+  },
+  "report": {
+   "outdir": "results/test"
+  }
+ }
+}
