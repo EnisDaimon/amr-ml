@@ -28,6 +28,21 @@ from amrml.population import cluster_genomes, cluster_summary, distance_matrix, 
 LOGGER = logging.getLogger("03_features")
 
 
+def read_distance_matrix(path: str | pathlib.Path) -> pd.DataFrame:
+    """Read a square distance matrix, keeping genome ids as text.
+
+    A genome id such as ``573.10010`` is a string that happens to look like a
+    number: parsed as one it becomes 573.1001 and no longer matches anything.
+    The ids are read through a converter rather than cast afterwards, because
+    by then the trailing zero is already gone.
+    """
+    id_column = pd.read_csv(path, sep="\t", nrows=0).columns[0]
+    frame = pd.read_csv(path, sep="\t", converters={id_column: str}).set_index(id_column)
+    frame.index.name = "genome_id"
+    frame.columns = frame.columns.astype(str)
+    return frame
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", default=None)
@@ -47,21 +62,23 @@ def main(argv: list[str] | None = None) -> int:
     genome_ids = (fetch_dir / "genomes_pass.txt").read_text(encoding="utf-8").split()
 
     if args.distances:
-        distances = pd.read_csv(args.distances, sep="\t", index_col=0)
-        distances.index = distances.index.astype(str)
-        distances.columns = distances.columns.astype(str)
+        distances = read_distance_matrix(args.distances)
         distances = distances.loc[genome_ids, genome_ids]
     else:
         k = int(config.get("population.sketch_k", 21))
         sketch_size = int(config.get("population.sketch_size", 1000))
         LOGGER.info("sketching %d genomes (k=%d, s=%d)", len(genome_ids), k, sketch_size)
+        # Each worker holds one genome's k-mer set, which for a 5.5 Mb assembly
+        # peaks around 1 GB; too many workers runs the machine out of memory
+        # rather than going faster.
         sketches = sketch_genomes(
             {gid: fetch_dir / "genomes" / f"{gid}.fna" for gid in genome_ids},
             k=k,
             sketch_size=sketch_size,
+            workers=int(config.get("population.sketch_workers", 0)) or None,
         )
         distances = distance_matrix(sketches, k=k)
-        distances.to_csv(outdir / "mash_distances.tsv", sep="\t")
+        distances.to_csv(outdir / "mash_distances.tsv", sep="\t", index_label="genome_id")
 
     clusters = cluster_genomes(
         distances,

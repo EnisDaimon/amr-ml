@@ -58,7 +58,13 @@ population:
   sketch_k: 21
   sketch_size: 1000
   linkage: average
-  cluster_threshold: 0.02   # Mash distance; ~2% nucleotide divergence
+  # Mash distance at which two genomes count as the same lineage. 0.005 is
+  # about 99.5% ANI, roughly clonal-complex level, and is the right order for
+  # grouping *within* a species: measured on 708 K. pneumoniae genomes, the
+  # median pairwise distance is 0.012, so a threshold of 0.02 puts the entire
+  # species in one cluster and the grouped folds stop meaning anything.
+  # Check the distance distribution before trusting this on a new species.
+  cluster_threshold: 0.005
 
 model:
   targets: [logistic_regression, gradient_boosting]

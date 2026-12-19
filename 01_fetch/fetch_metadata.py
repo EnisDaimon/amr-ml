@@ -41,7 +41,8 @@ def main(argv: list[str] | None = None) -> int:
     outdir.mkdir(parents=True, exist_ok=True)
     antibiotic = config.antibiotic
 
-    if config.get("data.source", "bvbrc") == "simulated":
+    source = config.get("data.source", "bvbrc")
+    if source == "simulated":
         spec = SimulationSpec(
             n_genomes=int(config.get("data.simulate.n_genomes", 60)),
             n_lineages=int(config.get("data.simulate.n_lineages", 6)),
@@ -63,7 +64,6 @@ def main(argv: list[str] | None = None) -> int:
         # Phenotypes first: they define which genomes are worth having at all.
         phenotypes = fetch_amr_phenotypes(taxon_id, antibiotic=antibiotic)
         phenotypes.to_csv(outdir / "phenotypes.tsv", sep="\t", index=False)
-        genomes = None
 
     labels = harmonise_phenotypes(phenotypes, antibiotic)
     minimum = int(config.get("data.min_per_class", 0))
@@ -75,7 +75,7 @@ def main(argv: list[str] | None = None) -> int:
             f"(data.min_per_class={minimum}). Pick another antibiotic or lower the threshold."
         )
 
-    if genomes is None:
+    if source != "simulated":
         # Draw the working set from the labelled genomes, balanced across
         # classes, then fetch metadata for exactly those. Over-sample so that
         # genomes failing QC later do not starve the target size.

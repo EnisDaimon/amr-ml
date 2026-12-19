@@ -1,5 +1,23 @@
 # Benchmark
 
+## Real data: 708 *K. pneumoniae* genomes
+
+The honest headline. A lineage-only model — one-hot cluster membership, nothing
+biological — measured on real BV-BRC genomes:
+
+| Cross-validation | AUROC |
+|---|---|
+| Random K-fold | 0.908 |
+| Phylogeny-aware | 0.500 |
+
+185 of 206 lineage clusters are phenotypically pure, holding 61% of the
+collection; lineage and phenotype are associated at Cramér's V = 0.85. The
+modelling stages have **not** been run on real data — they need bioconda tools
+this machine does not have. Full account, including six bugs the live API
+exposed and a cluster threshold that silently disabled the grouped folds, in
+[`docs/pilot.md`](docs/pilot.md).
+
+
 ## What has and has not been measured
 
 | | |

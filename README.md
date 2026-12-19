@@ -7,6 +7,11 @@
 Predicting antibiotic resistance from bacterial genomes — and measuring how much
 of the apparent accuracy is an artefact of who is in the database.
 
+> **On 708 real *K. pneumoniae* genomes, a model given nothing but lineage
+> identity — no genes, no k-mers, no variants — scores AUROC 0.908 under random
+> cross-validation and 0.500 under phylogeny-aware folds.** Nine tenths of the
+> apparent signal was population structure. See [`docs/pilot.md`](docs/pilot.md).
+
 A k-mer model trained on a public collection of *Klebsiella pneumoniae* genomes
 will happily report an AUROC near 0.95. Most of that number is usually not
 biology. Public genome databases are full of outbreak isolates: dozens of
