@@ -1,0 +1,28 @@
+# Pilot: 500 real BV-BRC genomes, one antibiotic.
+#
+# What this profile is for: establishing that the fetch and population-structure
+# stages work on real data, and measuring the real collection's structure. The
+# modelling stages need bioconda tools that this profile does not assume — see
+# `docs/pilot.md` for what runs and what is blocked.
+
+extends: config.yaml
+
+project:
+  workdir: work/pilot
+
+data:
+  max_genomes: 500
+  # A 500-genome pilot cannot meet the production floor of 100 per class, and
+  # refusing to run would defeat the point of a pilot.
+  min_per_class: 50
+
+features:
+  # No Panaroo and no unitig-counter here, and a pure-Python k-mer matrix over
+  # 500 real genomes does not fit in memory: ~5.5M k-mers per genome against a
+  # union in the tens of millions. Population structure is what this pilot
+  # measures.
+  types: [amr_gene]
+
+population:
+  sketch_size: 2000      # real lineages are closer together than simulated ones
+  cluster_threshold: 0.02

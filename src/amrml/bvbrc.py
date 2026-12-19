@@ -12,18 +12,28 @@ never touches the network.
 from __future__ import annotations
 
 import io
+import json
 import logging
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from collections.abc import Sequence
 from pathlib import Path
 
 import pandas as pd
 
 LOGGER = logging.getLogger(__name__)
 
-API_ROOT = "https://www.bv-brc.org/api"
+#: The data API behind BV-BRC. The friendlier ``www.bv-brc.org/api`` host sits
+#: behind a bot challenge that returns an interstitial page instead of data to
+#: any non-browser client, so programmatic access goes here - this is the
+#: endpoint the official p3 command-line tools use.
+API_ROOT = "https://p3.theseed.org/services/data_api"
+
+#: Assembled contigs as a single FASTA. Faster than the API when it is
+#: reachable, but it refuses connections from some networks, so
+#: :func:`download_genome` falls back to the API.
 FTP_ROOT = "https://ftp.bvbrc.org/genomes"
 USER_AGENT = "amr-ml/0.1 (genomics pipeline; +https://github.com/)"
 
@@ -44,14 +54,19 @@ GENOME_FIELDS = (
     "checkm_completeness",
     "checkm_contamination",
 )
+#: Verified against the live ``genome_amr`` core. It carries fewer fields than
+#: ``genome``: there is no ``measurement_unit`` and no
+#: ``laboratory_typing_platform``, and selecting one returns HTTP 400 rather
+#: than an empty column.
 AMR_FIELDS = (
     "genome_id",
     "antibiotic",
     "resistant_phenotype",
     "measurement",
-    "measurement_unit",
+    "measurement_sign",
+    "measurement_value",
     "laboratory_typing_method",
-    "laboratory_typing_platform",
+    "testing_standard",
 )
 
 #: BV-BRC phenotype vocabulary mapped to the binary label used downstream.
@@ -67,14 +82,30 @@ PHENOTYPE_MAP = {
 }
 
 
-def _request(url: str, retries: int = 4, backoff: float = 2.0) -> bytes:
+def _request(
+    url: str, retries: int = 4, backoff: float = 2.0, accept: str = "text/tsv"
+) -> bytes:
     """GET *url* with retries on transient failures."""
     last_error: Exception | None = None
+    headers = {"User-Agent": USER_AGENT, "Accept": accept}
     for attempt in range(retries):
-        request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+        request = urllib.request.Request(url, headers=headers)
         try:
             with urllib.request.urlopen(request, timeout=120) as response:
                 return response.read()
+        except urllib.error.HTTPError as error:  # pragma: no cover - network
+            # 4xx other than rate limiting means the query itself is wrong;
+            # retrying it just delays the traceback by half a minute.
+            if 400 <= error.code < 500 and error.code != 429:
+                detail = error.read()[:400].decode("utf-8", "replace").strip()
+                raise RuntimeError(
+                    f"{error.code} {error.reason} for {url}"
+                    + (f"\n{detail}" if detail else "")
+                ) from error
+            last_error = error
+            sleep_for = backoff**attempt
+            LOGGER.warning("request failed (%s), retrying in %.0fs: %s", error, sleep_for, url)
+            time.sleep(sleep_for)
         except (urllib.error.URLError, TimeoutError) as error:  # pragma: no cover - network
             last_error = error
             sleep_for = backoff**attempt
@@ -119,11 +150,41 @@ def fetch_genome_metadata(taxon_id: int, limit: int = 20_000) -> pd.DataFrame:
     return _query("genome", rql, GENOME_FIELDS, limit)
 
 
+def fetch_metadata_for_genomes(genome_ids: Sequence[str], batch_size: int = 150) -> pd.DataFrame:
+    """Metadata for a specific set of genomes, fetched in URL-sized batches.
+
+    Needed because the useful collection is defined by *which genomes carry a
+    phenotype*, not by the first N genomes of a taxon: capping the metadata
+    query instead would intersect an arbitrary slice of the taxon with the
+    labelled set and keep whatever happened to overlap.
+    """
+    unique = list(dict.fromkeys(str(genome_id) for genome_id in genome_ids))
+    frames: list[pd.DataFrame] = []
+    for start in range(0, len(unique), batch_size):
+        batch = unique[start : start + batch_size]
+        rql = f"in(genome_id,({','.join(batch)}))"
+        frame = _query("genome", rql, GENOME_FIELDS, limit=len(batch))
+        if not frame.empty:
+            frames.append(frame)
+        LOGGER.info(
+            "genome metadata: %d/%d requested", min(start + batch_size, len(unique)), len(unique)
+        )
+    if not frames:
+        return pd.DataFrame(columns=list(GENOME_FIELDS))
+    return pd.concat(frames, ignore_index=True)
+
+
 def fetch_amr_phenotypes(
     taxon_id: int, antibiotic: str | None = None, limit: int = 200_000
 ) -> pd.DataFrame:
-    """Laboratory AMR phenotypes for every genome under *taxon_id*."""
-    clauses = [f"eq(taxon_lineage_ids,{taxon_id})"]
+    """Laboratory AMR phenotypes for genomes of *taxon_id*.
+
+    Filtered on ``taxon_id`` rather than ``taxon_lineage_ids``, which this core
+    does not carry. Rows sitting under a subspecies taxon are therefore missed
+    here; they come back when the frame is intersected with genome metadata,
+    which is queried by lineage.
+    """
+    clauses = [f"eq(taxon_id,{taxon_id})"]
     if antibiotic:
         clauses.append(f"eq(antibiotic,{urllib.parse.quote(antibiotic)})")
     rql = f"and({','.join(clauses)})" if len(clauses) > 1 else clauses[0]
@@ -169,9 +230,13 @@ def download_genome(genome_id: str, dest_dir: str | Path, overwrite: bool = Fals
     if target.exists() and target.stat().st_size > 0 and not overwrite:
         return target
 
-    payload = _request(f"{FTP_ROOT}/{genome_id}/{genome_id}.fna")
-    if not payload.lstrip().startswith(b">"):
-        raise RuntimeError(f"{genome_id}: response is not FASTA")
+    try:
+        payload = _request(f"{FTP_ROOT}/{genome_id}/{genome_id}.fna", retries=2)
+        if not payload.lstrip().startswith(b">"):
+            raise RuntimeError(f"{genome_id}: response is not FASTA")
+    except RuntimeError:
+        LOGGER.info("%s: FTP unreachable, falling back to the data API", genome_id)
+        payload = _fetch_contigs_via_api(genome_id)
 
     # Write via a temporary file so an interrupted run never leaves a partial
     # FASTA that a later run would treat as complete.
@@ -179,3 +244,31 @@ def download_genome(genome_id: str, dest_dir: str | Path, overwrite: bool = Fals
     tmp.write_bytes(payload)
     tmp.replace(target)
     return target
+
+
+def _fetch_contigs_via_api(genome_id: str, max_contigs: int = 5_000) -> bytes:
+    """Assemble a genome's contigs into FASTA from the ``genome_sequence`` core.
+
+    The FTP host is unreachable from some networks, and a pipeline that cannot
+    download genomes is useless no matter how good the rest of it is. The API
+    carries the same sequences, one row per contig, at the cost of JSON
+    overhead.
+    """
+    url = (
+        f"{API_ROOT}/genome_sequence/?eq(genome_id,{urllib.parse.quote(genome_id)})"
+        f"&select(sequence_id,sequence)&limit({max_contigs})"
+    )
+    rows = json.loads(_request(url, accept="application/json"))
+    if not rows:
+        raise RuntimeError(f"{genome_id}: no contigs returned by the data API")
+
+    lines: list[str] = []
+    for row in rows:
+        sequence = row.get("sequence") or ""
+        if not sequence:
+            continue
+        lines.append(f">{row['sequence_id']}")
+        lines.append(sequence.upper())
+    if not lines:
+        raise RuntimeError(f"{genome_id}: contig rows carried no sequence")
+    return ("\n".join(lines) + "\n").encode()

@@ -10,6 +10,7 @@ that every label has one.
 from __future__ import annotations
 
 import argparse
+import concurrent.futures
 import logging
 import pathlib
 import sys
@@ -29,6 +30,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--config", default=None)
     parser.add_argument("--stagedir", default=None)
     parser.add_argument("--max-genomes", type=int, default=None)
+    parser.add_argument(
+        "--workers",
+        type=int,
+        default=None,
+        help="parallel downloads; defaults to data.download_workers, else 6",
+    )
     args = parser.parse_args(argv)
 
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
@@ -39,7 +46,10 @@ def main(argv: list[str] | None = None) -> int:
 
     labels = pd.read_csv(stagedir / "labels.tsv", sep="\t", dtype={"genome_id": str})
     genome_ids = labels["genome_id"].tolist()
-    limit = args.max_genomes or int(config.get("data.max_genomes", 0))
+    # No implicit cap here: labels.tsv already holds the sampled working set,
+    # and trimming it before QC would throw away the surplus that exists so
+    # that QC failures do not starve the target size.
+    limit = args.max_genomes or int(config.get("data.download_limit", 0))
     if limit:
         genome_ids = genome_ids[:limit]
 
@@ -51,17 +61,28 @@ def main(argv: list[str] | None = None) -> int:
         (stagedir / "downloaded.txt").write_text("\n".join(genome_ids) + "\n", encoding="utf-8")
         return 0
 
+    # Downloads are network-bound, so threads are the right tool: a few in
+    # flight turns hours of waiting into minutes without loading the server.
+    workers = args.workers or int(config.get("data.download_workers", 6))
     succeeded: list[str] = []
     failed: list[tuple[str, str]] = []
-    for index, genome_id in enumerate(genome_ids, start=1):
-        try:
-            download_genome(genome_id, genome_dir)
-            succeeded.append(genome_id)
-        except Exception as error:  # a few genome ids are always withdrawn or broken
-            LOGGER.warning("%s: %s", genome_id, error)
-            failed.append((genome_id, str(error)))
-        if index % 100 == 0:
-            LOGGER.info("downloaded %d/%d", index, len(genome_ids))
+    done = 0
+    with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
+        futures = {
+            pool.submit(download_genome, genome_id, genome_dir): genome_id
+            for genome_id in genome_ids
+        }
+        for future in concurrent.futures.as_completed(futures):
+            genome_id = futures[future]
+            try:
+                future.result()
+                succeeded.append(genome_id)
+            except Exception as error:  # a few genome ids are always withdrawn or broken
+                LOGGER.warning("%s: %s", genome_id, error)
+                failed.append((genome_id, str(error)))
+            done += 1
+            if done % 50 == 0:
+                LOGGER.info("downloaded %d/%d", done, len(genome_ids))
 
     (stagedir / "downloaded.txt").write_text("\n".join(succeeded) + "\n", encoding="utf-8")
     if failed:

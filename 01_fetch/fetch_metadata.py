@@ -18,7 +18,11 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "src"))
 
 import pandas as pd
 
-from amrml.bvbrc import fetch_amr_phenotypes, fetch_genome_metadata, harmonise_phenotypes
+from amrml.bvbrc import (
+    fetch_amr_phenotypes,
+    fetch_metadata_for_genomes,
+    harmonise_phenotypes,
+)
 from amrml.config import load_config
 from amrml.simulate import SimulationSpec, simulate_collection
 
@@ -56,10 +60,10 @@ def main(argv: list[str] | None = None) -> int:
     else:
         taxon_id = int(config.require("data.taxon_id"))
         LOGGER.info("querying BV-BRC for taxon %d", taxon_id)
-        genomes = fetch_genome_metadata(taxon_id, limit=int(config.get("data.max_genomes", 20_000)))
-        genomes.to_csv(outdir / "genomes.tsv", sep="\t", index=False)
+        # Phenotypes first: they define which genomes are worth having at all.
         phenotypes = fetch_amr_phenotypes(taxon_id, antibiotic=antibiotic)
         phenotypes.to_csv(outdir / "phenotypes.tsv", sep="\t", index=False)
+        genomes = None
 
     labels = harmonise_phenotypes(phenotypes, antibiotic)
     minimum = int(config.get("data.min_per_class", 0))
@@ -70,6 +74,43 @@ def main(argv: list[str] | None = None) -> int:
             f"too few genomes per class for {antibiotic}: {counts} "
             f"(data.min_per_class={minimum}). Pick another antibiotic or lower the threshold."
         )
+
+    if genomes is None:
+        # Draw the working set from the labelled genomes, balanced across
+        # classes, then fetch metadata for exactly those. Over-sample so that
+        # genomes failing QC later do not starve the target size.
+        target = int(config.get("data.max_genomes", 5_000))
+        surplus = float(config.get("data.sample_surplus", 1.5))
+        wanted = min(len(labels), int(round(target * surplus)))
+        per_class = max(1, wanted // 2)
+        rng = config.seed
+        sampled = (
+            labels.groupby("label", group_keys=False)
+            .apply(lambda part: part.sample(min(len(part), per_class), random_state=rng))
+            .reset_index(drop=True)
+        )
+        # Shuffle: the groupby above emits one class then the other, and any
+        # later head-N over this file would silently skew the class balance.
+        sampled = sampled.sample(frac=1.0, random_state=rng).reset_index(drop=True)
+        LOGGER.info(
+            "sampled %d of %d labelled genomes (target %d, surplus %.1fx)",
+            len(sampled),
+            len(labels),
+            target,
+            surplus,
+        )
+        genomes = fetch_metadata_for_genomes(sampled["genome_id"].tolist())
+        order = {gid: i for i, gid in enumerate(sampled["genome_id"])}
+        labels = labels[labels["genome_id"].isin(genomes["genome_id"])].copy()
+        labels = labels.sort_values(by="genome_id", key=lambda c: c.map(order)).reset_index(
+            drop=True
+        )
+        LOGGER.info(
+            "metadata returned for %d genomes; %s",
+            len(genomes),
+            labels["label"].value_counts().to_dict(),
+        )
+        genomes.to_csv(outdir / "genomes.tsv", sep="\t", index=False)
 
     labels.to_csv(outdir / "labels.tsv", sep="\t", index=False)
     LOGGER.info("wrote %s", outdir / "labels.tsv")
