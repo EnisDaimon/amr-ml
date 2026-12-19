@@ -9,7 +9,9 @@ effectively already seen.  The clusters produced here are what
 
 from __future__ import annotations
 
+import concurrent.futures
 import logging
+import os
 from pathlib import Path
 
 import numpy as np
@@ -56,13 +58,37 @@ def mash_distance(jaccard: float, k: int = 21) -> float:
     return float(-1.0 / k * np.log(2.0 * jaccard / (1.0 + jaccard)))
 
 
+def _sketch_one(job: tuple[str, str, int, int]) -> tuple[str, np.ndarray]:
+    """Worker for :func:`sketch_genomes`; module-level so it can be pickled."""
+    genome_id, path, k, sketch_size = job
+    return genome_id, minhash_sketch(genome_kmers(path, k), sketch_size)
+
+
 def sketch_genomes(
-    fasta_paths: dict[str, Path | str], k: int = 21, sketch_size: int = 1000
+    fasta_paths: dict[str, Path | str],
+    k: int = 21,
+    sketch_size: int = 1000,
+    workers: int | None = None,
 ) -> dict[str, np.ndarray]:
-    return {
-        genome_id: minhash_sketch(genome_kmers(path, k), sketch_size)
-        for genome_id, path in fasta_paths.items()
-    }
+    """MinHash sketch of every genome, in parallel where it is worth it.
+
+    Sketching is CPU-bound - about 5 s for a 5.5 Mb assembly - so it runs in
+    processes rather than threads. Below a few dozen genomes the pool costs
+    more than it saves, and the test profile stays single-process.
+    """
+    jobs = [(genome_id, str(path), k, sketch_size) for genome_id, path in fasta_paths.items()]
+    if workers is None:
+        workers = min(os.cpu_count() or 1, 8)
+    if workers <= 1 or len(jobs) < 32:
+        return dict(_sketch_one(job) for job in jobs)
+
+    sketches: dict[str, np.ndarray] = {}
+    with concurrent.futures.ProcessPoolExecutor(max_workers=workers) as pool:
+        for index, (genome_id, sketch) in enumerate(pool.map(_sketch_one, jobs), start=1):
+            sketches[genome_id] = sketch
+            if index % 100 == 0:
+                LOGGER.info("sketched %d/%d", index, len(jobs))
+    return sketches
 
 
 def distance_matrix(sketches: dict[str, np.ndarray], k: int = 21) -> pd.DataFrame:
