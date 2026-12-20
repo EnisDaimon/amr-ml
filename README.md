@@ -34,7 +34,7 @@ This pipeline reports both numbers, side by side, for every model:
 The difference between them is the headline output.
 
 > **Status.** The pipeline is complete and runs end to end on both simulated and
-> real data, and all 100 tests pass. The worked example shown below comes from the
+> real data, and all 129 tests pass. The worked example shown below comes from the
 > **simulated** test profile, which is the only setting where the true causal
 > features are known and the claims can therefore be checked. The real 708-genome
 > runs — ciprofloxacin and levofloxacin — are in [`docs/pilot.md`](docs/pilot.md);
@@ -136,7 +136,7 @@ QC is a Snakemake checkpoint and where the labels are allowed to enter.
 06_report/       figures and the versioned report
 src/amrml/       the library the stage scripts are thin wrappers around
 workflow/        Snakemake rules, profiles, conda environments
-tests/           100 tests, including an end-to-end run
+tests/           129 tests, including an end-to-end run
 config.yaml      every pipeline parameter
 config.test.yaml the test profile, as an `extends:` overlay
 ```
@@ -239,7 +239,7 @@ pytest -m "not slow"
 pytest
 ```
 
-100 tests. The ones that matter most:
+129 tests. The ones that matter most:
 
 - **`test_cv.py`** — grouped folds share no cluster; random folds demonstrably
   do; every genome is tested exactly once; single-class folds are dropped.
@@ -252,6 +252,10 @@ pytest
   once per configuration, and that a rerun gets its own directory.
 - **`test_metrics.py`** — the two error rates against a hand-built confusion
   matrix.
+- **`test_documented_numbers.py`** — every figure in `BENCHMARK.md` and
+  `docs/pilot.md` re-derived from the committed reports, because a number
+  copied into prose goes stale the next time the pipeline runs and still looks
+  plausible.
 - **`test_models.py`** — every hyperparameter in every search grid is checked
   against the installed scikit-learn, because version 1.10 removed
   `LogisticRegression(penalty=…)` and a hard-coded grid failed only once a run

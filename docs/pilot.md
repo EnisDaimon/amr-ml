@@ -109,21 +109,23 @@ report.
 
 ### What the model learned
 
-The top coefficient by a factor of four is `parC_S80I`, the canonical
-quinolone-resistance-determining-region substitution. On its own it separates the
-collection at 88% sensitivity and 86% specificity:
+The largest coefficient is `parC_S80I`, the canonical
+quinolone-resistance-determining-region substitution, followed by two
+mutation-burden thresholds, `gyrA>=1` and `parC>=1`. On its own `parC_S80I`
+separates the collection at 88% sensitivity and 86% specificity:
 
 | | resistant | susceptible |
 |---|---|---|
 | *parC* S80I present | 321 | 47 |
 | absent | 44 | 296 |
 
-Below it: `aac(6')-Ib-cr5` (the ciprofloxacin-acetylating aminoglycoside enzyme —
-a genuine mechanism), then `dfrA14`, `blaCTX-M-15`, `mph(A)`, `dfrA12`, `pcoE` —
-trimethoprim, cephalosporin, macrolide and copper-resistance genes that have
-nothing to do with quinolones. They are co-carriage markers: passengers on the
-same plasmids and in the same multi-drug-resistant clones. 14 of the top 50
-features match a curated ciprofloxacin mechanism; the rest are correlates.
+Below those: `dfrA14`, then `aac(6')-Ib-cr5` (the ciprofloxacin-acetylating
+aminoglycoside enzyme — a genuine mechanism), then `mph(A)`, `pcoE`,
+`blaCTX-M-15` and `dfrA12` — trimethoprim, macrolide, copper and cephalosporin
+resistance genes that have nothing to do with quinolones. They are co-carriage
+markers: passengers on the same plasmids and in the same multi-drug-resistant
+clones. 10 of the top 50 features match a curated ciprofloxacin mechanism; the
+rest are correlates.
 
 A model that predicts well partly from co-carriage is still useful and still
 honest about it — but it will degrade wherever that co-carriage pattern differs,
@@ -147,14 +149,15 @@ This is why the baseline is in the pipeline. On the simulated data the same
 baseline reaches 0.855 under grouping and looks like a serious competitor to the
 model; on real *K. pneumoniae* it is barely above a coin flip. A presence/absence
 rule cannot distinguish an intrinsic gene from an acquired one, and the learned
-model clears it by 0.39 AUROC.
+model clears it by 0.40 AUROC.
 
 ## Second drug: levofloxacin, same genomes
 
 AMRFinderPlus output does not depend on which drug you are predicting, and
 neither do the assemblies, the QC verdicts or the Mash sketches. 704 of the 708
 annotated genomes also carry a levofloxacin phenotype, so the second drug cost
-twelve minutes instead of six hours — `scripts/reuse_collection.py` re-labels
+eleven minutes of nested cross-validation instead of six hours of annotation —
+`scripts/reuse_collection.py` re-labels
 the collection and symlinks the inherited work, and clustering reuses the
 distance matrix (1.2 s instead of 25 min).
 
@@ -181,6 +184,9 @@ baseline fails identically — *oqxAB* is intrinsic whatever the drug — and th
 two models converge rather than inverting as they did for ciprofloxacin.
 
 ### The interesting part: what each model leans on
+
+Ranked without the mutation-burden features, which were added afterwards and are
+the subject of the next section. This is the comparison that motivated them.
 
 | Rank | Ciprofloxacin | Levofloxacin |
 |---|---|---|
@@ -258,6 +264,17 @@ gradient boosting can split on the same columns. The thresholds add only the
 ability to bend that count non-linearly, and that bend is apparently worth
 nothing here. They displace the individual columns in the importance ranking
 rather than adding to the model.
+
+It also costs something that the AUROC does not show. The thresholds absorb the
+signal the individual substitutions share, so those get pushed down the
+importance ranking and what is left of them is a residual. In the levofloxacin
+model `gyrA>=1` is now rank 1, while `parC_S80I` falls to rank 22 and
+`parC_E84K` to 46 — and `gyrA_D87G`, a real resistance substitution, comes out
+at rank 3 with a **susceptibility** coefficient. That sign is a collinearity
+artefact, not biology: it is what the model has left to say about *D87G* once
+`gyrA>=1` has taken the credit for carrying any *gyrA* substitution at all.
+Anyone reading the importance table as mechanism needs to know that, and it is
+an argument for keeping the per-substitution columns rather than replacing them.
 
 Building it also turned up a defect worth keeping: `qrdr>=1` and `gyrA>=1` are
 the same column on this collection, because every isolate with a QRDR

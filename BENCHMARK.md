@@ -25,16 +25,17 @@ while the lineage-only model falls to chance. Curated determinants transfer
 across lineages; clone membership does not. The optimism gap for the real model
 is 0.055–0.074, far smaller than the 0.408 the lineage baseline suggested was
 available — but the standard deviation across grouped folds is 0.11–0.13 against
-0.014–0.018 under random folds, so a single grouped estimate is much less stable than the
-random one looks.
+0.014–0.018 under random folds, so a single grouped estimate is much less
+stable than the random one looks.
 
 Two findings worth the run on their own:
 
-- **The top coefficient is `parC_S80I`**, by a factor of four over anything else
-  — the canonical quinolone-resistance-determining-region substitution. Alone it
-  gives 88% sensitivity and 86% specificity. Below it sit `aac(6')-Ib-cr5` (a
-  real mechanism) and then `dfrA14`, `blaCTX-M-15`, `mph(A)` — co-carriage
-  markers with no quinolone role.
+- **The largest coefficient is `parC_S80I`** — the canonical
+  quinolone-resistance-determining-region substitution. Alone it gives 88%
+  sensitivity and 86% specificity. Below it sit the `gyrA>=1` and `parC>=1`
+  mutation-burden thresholds, and then `dfrA14`, `aac(6')-Ib-cr5` (a real
+  mechanism), `mph(A)` and `blaCTX-M-15` — mostly co-carriage markers with no
+  quinolone role. 10 of the top 50 features match a curated mechanism.
 - **The `known_genes` baseline fails on this organism**, at 0.517 with 3%
   specificity, because *oqxAB* is intrinsic to *K. pneumoniae* and present in
   567 of 708 genomes. A presence/absence rule over a curated list cannot tell an
@@ -42,8 +43,9 @@ Two findings worth the run on their own:
   strong (0.855 grouped); here it is a coin flip.
 
 Caveats this run does not clear: one species, one database, curated
-determinants only (no pan-genome, no k-mers — Panaroo and unitig-counter have no
-osx-arm64 build), and no geographically held-out validation set. Full account,
+determinants and their mutation burden only (no pan-genome, no k-mers — Panaroo
+and unitig-counter have no osx-arm64 build), and no geographically held-out
+validation set. Full account,
 including six bugs the live API exposed and a cluster threshold that silently
 disabled the grouped folds, in [`docs/pilot.md`](docs/pilot.md).
 
@@ -51,7 +53,8 @@ disabled the grouped folds, in [`docs/pilot.md`](docs/pilot.md).
 
 704 of the 708 annotated genomes also carry a levofloxacin phenotype, so the
 second drug reuses the assemblies, QC verdicts, AMR hits and Mash distances:
-twelve minutes instead of six hours. Same genomes means a difference between the
+eleven minutes of modelling instead of six hours of annotation. Same genomes
+means a difference between the
 two columns is a difference between the drugs, not between two samples.
 
 | | Ciprofloxacin | Levofloxacin |
@@ -68,11 +71,12 @@ Levofloxacin is the harder label, and the reason is mechanistically specific:
 the two drugs have different breakpoints over the same mutations. Carrying any
 QRDR substitution is nearly necessary for levofloxacin resistance (sensitivity
 0.983) but much less sufficient (specificity 0.752); for ciprofloxacin the same
-rule runs 0.920 / 0.831. The levofloxacin model answers by taking the whole QRDR
-panel — *parC* S80I and E84K, *gyrA* S83I, S83F, D87A, D87N — plus *ramR*
-variants that are not on the curated list; the ciprofloxacin model takes
-`parC_S80I` and then spends its remaining weight on plasmid co-carriage markers
-(`dfrA14`, `blaCTX-M-15`, `mph(A)`). Details and the dose-response table in
+rule runs 0.920 / 0.831. Before the mutation-burden features existed, the
+levofloxacin model answered by taking the whole QRDR panel — *parC* S80I and
+E84K, *gyrA* S83I, S83F, D87A, D87N — plus *ramR* variants that are not on the
+curated list, while the ciprofloxacin model took `parC_S80I` and spent its
+remaining weight on plasmid co-carriage markers (`dfrA14`, `blaCTX-M-15`,
+`mph(A)`). Details and the dose-response table in
 [`docs/pilot.md`](docs/pilot.md).
 
 ### A feature that should have helped and did not
@@ -88,7 +92,7 @@ thresholds (`gyrA>=1`, `gyrA>=2`, `parC>=1`), plus configurable gene groups.
 | Levofloxacin | 0.8907 | 0.8927 |
 
 Paired per fold the change is −0.010 and +0.002, against a fold-to-fold standard
-deviation of 0.12 in the metric itself. The thresholds are not noise —
+deviation of 0.11 in the metric itself. The thresholds are not noise —
 `gyrA>=1` is the largest coefficient in the levofloxacin model — they are
 redundant: a penalised linear model over individual substitution indicators
 already sums them, and a weighted sum of indicators is a count in all but name.
@@ -101,7 +105,8 @@ Reports and figures, committed verbatim:
 
 **Cost.** 750 genomes downloaded in ~30 min (3.9 GB), MinHash sketching of 708
 assemblies on 5 workers, 708 AMRFinderPlus runs in 5h 46m on 8 cores
-(2 threads × 4 concurrent), modelling 6 min. Apple silicon, 16 GB.
+(2 threads × 4 concurrent, so ~46 CPU-hours, ~4 CPU-minutes a genome), nested CV
+11 min. Apple silicon, 16 GB.
 
 
 ## What has and has not been measured
@@ -111,16 +116,18 @@ assemblies on 5 workers, 708 AMRFinderPlus runs in 5h 46m on 8 cores
 | **Measured** | the full pipeline on 120 simulated genomes and on 708 real *K. pneumoniae* genomes — both CV schemes, both models, both baselines, every stage under Snakemake |
 | **Not measured** | pan-genome or k-mer features on real data; Bakta/Prokka; `unitig-counter`; a second species; an independently sampled second drug; scaling past ~1,000 genomes |
 
-Every number in the rest of this page comes from the **simulated** test profile. That is a
-deliberate choice rather than a shortcut: simulation is the only setting in
-which the true causal features are known, so it is the only setting in which the
-pipeline's central claim about cross-validation can be checked rather than
-asserted. For evidence on real isolates, see the section above.
+Every number in the rest of this page comes from the **simulated** test
+profile. That is a deliberate choice rather than a shortcut: simulation is the
+only setting in which the true causal features are known, so it is the only
+setting in which the pipeline's central claim about cross-validation can be
+checked rather than asserted. For evidence on real isolates, see the section above.
 
-**Environment.** Python 3.13.5, scikit-learn 1.10.0, numpy 2.3, pandas 2.3,
-`snakemake --profile workflow/profiles/test` (4 cores), Apple silicon. Every
-report stamps its own environment in `metrics.json`. Numbers shift slightly
-between scikit-learn versions, because 1.10 replaced
+**Environment.** Python 3.13.9, scikit-learn 1.10.0, numpy 2.5.5, pandas 3.1.2,
+scipy 1.18.1, `snakemake --profile workflow/profiles/test` (4 cores), Apple
+silicon. Every report stamps its own environment in `metrics.json`, and the
+numbers on this page come from the one in
+[`docs/example-report/metrics.json`](docs/example-report/metrics.json). Numbers
+shift slightly between scikit-learn versions, because 1.10 replaced
 `LogisticRegression(penalty=…, C=…)` with `alpha`/`l1_ratio` and the search grid
 follows the installed API — on scikit-learn 1.7 the same run gives logistic
 regression 0.778 → 0.500 instead of 0.779 → 0.556.
@@ -247,7 +254,7 @@ of that is Python interpreter startup. The per-genome rule is still the right
 design for real data, where each invocation is a minute of AMRFinderPlus rather
 than a second of interpreter startup.
 
-Test suite: 67 unit tests in ~2 s, 11 slow tests in ~90 s.
+Test suite: 118 unit tests in ~5 s, 11 slow tests in ~90 s.
 
 ## Three things that went wrong while building this
 
@@ -285,8 +292,10 @@ into a run. Grids are now derived from the estimator's own parameters, and
 
 ## What a real run would need
 
-1. **Compute.** Bakta or Prokka on 3,000 genomes is roughly 50 CPU-hours;
-   AMRFinderPlus adds a few more. The per-genome rules parallelise cleanly.
+1. **Compute.** Measured here: AMRFinderPlus alone is ~4 CPU-minutes a genome,
+   so 3,000 genomes is roughly 200 CPU-hours — not the "few hours on top of
+   annotation" this section used to estimate. Bakta or Prokka is a further ~50
+   CPU-hours at the same scale. The per-genome rules parallelise cleanly.
 2. **A bigger clustering method.** The all-pairs Mash distance matrix is O(n²)
    in time and memory. Past a few thousand genomes, supply `mash dist` or
    PopPUNK output through `--distances`.
@@ -296,5 +305,7 @@ into a run. Grids are now derived from the estimator's own parameters, and
    laboratories, methods and breakpoint versions. `laboratory_typing_method` is
    carried through for exactly this reason, and stratifying by it is the obvious
    first robustness check.
-5. **A second antibiotic.** One drug cannot distinguish a pipeline that works
-   from a pipeline that got lucky.
+5. **A second species, and an independently sampled second drug.** Levofloxacin
+   has been run, but over the genomes sampled for ciprofloxacin, so it tests the
+   pipeline rather than its generality. *E. coli* against the same drugs would
+   be the first real test of that.
