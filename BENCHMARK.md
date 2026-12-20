@@ -157,8 +157,8 @@ in a public database.
 
 | Model | Random K-fold | Phylogeny-aware | Optimism |
 |---|---|---|---|
-| Gradient boosting | 0.894 | 0.702 | **−0.193** |
-| Logistic regression | 0.779 | 0.556 | **−0.223** |
+| Gradient boosting | 0.894 | 0.702 | **0.193** |
+| Logistic regression | 0.779 | 0.556 | **0.223** |
 
 AUROC, mean over 4 outer folds. Both models lose about 0.2 AUROC once folds stop
 leaking lineages, and logistic regression ends up barely above chance. The k-mer
@@ -254,7 +254,7 @@ of that is Python interpreter startup. The per-genome rule is still the right
 design for real data, where each invocation is a minute of AMRFinderPlus rather
 than a second of interpreter startup.
 
-Test suite: 118 unit tests in ~5 s, 11 slow tests in ~90 s.
+Test suite: 128 unit tests in ~5 s, 12 slow tests in ~95 s.
 
 ## Three things that went wrong while building this
 

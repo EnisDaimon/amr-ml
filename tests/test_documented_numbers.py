@@ -1,20 +1,27 @@
 """The numbers in the docs must match the committed reports.
 
-Every figure in `BENCHMARK.md` and `docs/pilot.md` is a copy of something in
+Every figure in `README.md`, `BENCHMARK.md` and `docs/pilot.md` is a copy of
+something in
 `docs/example-report/`, `docs/pilot-report/` or `docs/levo-report/`. Copies go
 stale: a re-run changes an AUROC by a hundredth and the prose keeps the old one,
 which is the kind of error that survives review because every number still looks
 plausible. This test re-derives each claim from the artefact and fails when the
 two disagree.
 
-It deliberately checks the *tables*, not the prose — a table row is
-machine-readable, and the prose rounds and summarises on purpose.
+Tables are checked cell by cell. Prose is checked only where it quotes a
+specific figure that a reader would act on — the README's headline paragraph is
+the most-read thing in the repository and the most expensive place for a stale
+number — and there the check is written out one claim at a time rather than
+parsed, so that it is obvious what is being asserted.
 """
 
 from __future__ import annotations
 
+import json
 import pathlib
 import re
+import subprocess
+import sys
 
 import pandas as pd
 import pytest
@@ -119,6 +126,23 @@ def _expected() -> list[tuple[str, str, int, float]]:
             ("docs/pilot.md", label, 1, cipro.loc[f"{model}|{scheme}", "auroc_mean"]),
             ("docs/pilot.md", label, 2, levo.loc[f"{model}|{scheme}", "auroc_mean"]),
         ]
+    # README.md — the simulated table on the front page
+    for label, model in (("Gradient boosting", "gradient_boosting"),
+                         ("Logistic regression", "logistic_regression")):
+        random = sim.loc[f"{model}|random"]
+        grouped = sim.loc[f"{model}|phylogeny_aware"]
+        cases += [
+            ("README.md", label, 1, random["auroc_mean"]),
+            ("README.md", label, 2, grouped["auroc_mean"]),
+            # Optimism is random minus grouped, and positive when random is
+            # higher — the same sign the pipeline writes into optimism.csv.
+            ("README.md", label, 3, random["auroc_mean"] - grouped["auroc_mean"]),
+        ]
+    cases += [
+        ("README.md", "`known_genes` baseline", 1, sim_base.loc[("known_genes", "random"), "auroc"]),
+        ("README.md", "`known_genes` baseline", 2,
+         sim_base.loc[("known_genes", "phylogeny_aware"), "auroc"]),
+    ]
     return cases
 
 
@@ -143,3 +167,74 @@ def test_the_dataset_line_counts_the_features_the_models_saw() -> None:
         assert f"{combined} features" in text, (
             f"{document} does not state the {combined}-feature matrix the models were given"
         )
+
+
+def _rounded(value: float, places: int = 3) -> str:
+    return f"{value:.{places}f}"
+
+
+def test_the_readme_headline_quotes_the_real_runs_correctly() -> None:
+    """The first thing anyone reads, bound to the artefacts behind it.
+
+    Checked as prose rather than as a table because that is how it is written;
+    each claim is spelled out so a failure says which one drifted.
+    """
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    lineage = json.loads(
+        (ROOT / "docs" / "pilot-figures" / "lineage_only.ciprofloxacin.json").read_text()
+    )
+    cipro, levo = _summary("pilot-report"), _summary("levo-report")
+
+    claims = {
+        "lineage-only, random folds": _rounded(lineage["auroc"]["random"]),
+        "lineage-only, grouped folds": _rounded(lineage["auroc"]["phylogeny_aware"]),
+        "ciprofloxacin model, random folds": _rounded(
+            cipro.loc["logistic_regression|random", "auroc_mean"]
+        ),
+        "ciprofloxacin model, grouped folds": _rounded(
+            cipro.loc["logistic_regression|phylogeny_aware", "auroc_mean"]
+        ),
+        "levofloxacin model, grouped folds": _rounded(
+            levo.loc["logistic_regression|phylogeny_aware", "auroc_mean"]
+        ),
+    }
+
+    headline = readme.split("## Quickstart")[0]
+    missing = {name: value for name, value in claims.items() if value not in headline}
+    assert not missing, f"the README headline no longer quotes: {missing}"
+
+
+def test_the_readme_describes_the_collection_the_example_report_came_from() -> None:
+    dataset = json.loads((ROOT / "docs" / "example-report" / "metrics.json").read_text())["dataset"]
+    folds = sorted(pd.read_csv(ROOT / "docs" / "example-report" / "summary.csv")["folds"].unique())
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+
+    assert f"{dataset['genomes']} simulated genomes" in readme
+    assert f"{dataset['genomes']} genomes in {dataset['clusters']} lineages" in readme
+    assert len(folds) == 1, f"the example report mixes fold counts: {folds}"
+    assert f"mean over {folds[0]} outer folds" in readme
+
+
+@pytest.mark.slow
+def test_the_stated_test_count_is_the_real_one() -> None:
+    """`129 tests` in three places goes stale the moment anyone adds one.
+
+    Collected in a subprocess so this does not depend on how the current run was
+    filtered; --collect-only runs nothing, so there is no recursion.
+    """
+    collected = subprocess.run(
+        [sys.executable, "-m", "pytest", "--collect-only", "-q", "-p", "no:cacheprovider"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    match = re.search(r"(\d+) tests? collected", collected.stdout)
+    assert match, f"could not read a test count from:\n{collected.stdout[-2000:]}"
+    total = int(match.group(1))
+
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    stated = set(re.findall(r"(\d+) tests", readme))
+    assert stated == {str(total)}, (
+        f"README states {sorted(stated)} tests; the suite collects {total}"
+    )
