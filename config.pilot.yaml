@@ -25,11 +25,12 @@ annotate:
     rgi: false
 
 features:
-  # AMRFinderPlus is installed, so curated determinants are real features here.
+  # AMRFinderPlus is installed, so curated determinants are real features here,
+  # and `mutation_burden` turns its point substitutions into per-gene counts.
   # Still no Panaroo and no unitig-counter, and a pure-Python k-mer matrix over
   # 708 real genomes does not fit in memory: ~5.5M k-mers per genome against a
   # union in the tens of millions.
-  types: [amr_gene]
+  types: [amr_gene, mutation_burden]
 
 population:
   sketch_size: 2000      # real lineages are closer together than simulated ones

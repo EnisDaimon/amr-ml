@@ -6,7 +6,8 @@ gitignored, so it is copied here rather than linked.
 
 It uses the same 708-genome collection as the ciprofloxacin report in
 [`../pilot-report/`](../pilot-report/report.md) — 704 of those genomes carry a
-levofloxacin phenotype — so the two are directly comparable. Reproduce with:
+levofloxacin phenotype — so the two are directly comparable. Both are the run with
+`features.mutation_burden` enabled. Reproduce with:
 
 ```bash
 python scripts/reuse_collection.py --from config.pilot.yaml --to config.pilot.levo.yaml

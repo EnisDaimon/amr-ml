@@ -11,9 +11,9 @@ of the apparent accuracy is an artefact of who is in the database.
 > identity — no genes, no k-mers, no variants — scores AUROC 0.908 under random
 > cross-validation and 0.500 under phylogeny-aware folds.** That is the bar any
 > random-CV number has to clear before it means anything. The real gene-based
-> model reaches 0.974 random / **0.924 phylogeny-aware**, and its top coefficient
+> model reaches 0.973 random / **0.914 phylogeny-aware**, and its top coefficient
 > is *parC* S80I — the textbook quinolone mechanism. The same 704 genomes
-> re-labelled for levofloxacin give 0.891 phylogeny-aware, and the gap between
+> re-labelled for levofloxacin give 0.893 phylogeny-aware, and the gap between
 > the two drugs turns out to be their breakpoints over the same mutations. See
 > [`docs/pilot.md`](docs/pilot.md) and [`BENCHMARK.md`](BENCHMARK.md).
 
@@ -33,7 +33,7 @@ This pipeline reports both numbers, side by side, for every model:
 The difference between them is the headline output.
 
 > **Status.** The pipeline is complete and runs end to end on both simulated and
-> real data, and all 92 tests pass. The worked example shown below comes from the
+> real data, and all 100 tests pass. The worked example shown below comes from the
 > **simulated** test profile, which is the only setting where the true causal
 > features are known and the claims can therefore be checked. The real 708-genome
 > runs — ciprofloxacin and levofloxacin — are in [`docs/pilot.md`](docs/pilot.md);

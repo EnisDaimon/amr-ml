@@ -13,7 +13,9 @@ from amrml.features import (
     describe_dataset,
     hits_to_matrix,
     marker_presence_matrix,
+    mutation_burden_matrix,
     parse_pangenome_matrix,
+    split_point_mutation,
 )
 from amrml.population import (
     cluster_genomes,
@@ -243,3 +245,108 @@ def test_cluster_summary_reports_resistance_rate(collection):
     assert set(summary.columns) == {"cluster", "genomes", "resistant", "resistance_rate"}
     assert summary["genomes"].sum() == len(clusters)
     assert ((summary["resistance_rate"] >= 0) & (summary["resistance_rate"] <= 1)).all()
+
+
+def _hits(rows: list[tuple[str, str]]) -> pd.DataFrame:
+    return pd.DataFrame(rows, columns=["genome_id", "gene_symbol"])
+
+
+def test_point_mutation_names_are_split_from_plain_gene_names() -> None:
+    assert split_point_mutation("gyrA_S83I") == ("gyrA", "S83I")
+    assert split_point_mutation("ompK36_A16QfsTer16") == ("ompK36", "A16QfsTer16")
+    # A deletion spanning two residues keeps its second underscore.
+    assert split_point_mutation("ramR_Y59_M133del") == ("ramR", "Y59_M133del")
+    assert split_point_mutation("oqxA") is None
+    assert split_point_mutation("aac(6')-Ib-cr5") is None
+    # A nucleotide-level promoter call is not a protein substitution.
+    assert split_point_mutation("blaSHV_C-112A") is None
+
+
+def test_mutation_burden_counts_substitutions_as_thresholds() -> None:
+    hits = _hits(
+        [
+            ("g1", "gyrA_S83I"),
+            ("g1", "gyrA_D87N"),
+            ("g1", "parC_S80I"),
+            ("g2", "gyrA_S83I"),
+            ("g3", "oqxA"),
+        ]
+    )
+
+    burden = mutation_burden_matrix(hits, ["g1", "g2", "g3"], max_count=4)
+    dense = pd.DataFrame(
+        burden.matrix.todense(), index=burden.genome_ids, columns=burden.feature_names
+    )
+
+    assert list(dense.columns) == ["gyrA>=1", "gyrA>=2", "parC>=1"]
+    assert dense.loc["g1"].tolist() == [1, 1, 1]
+    assert dense.loc["g2"].tolist() == [1, 0, 0]
+    assert dense.loc["g3"].tolist() == [0, 0, 0]
+
+
+def test_mutation_burden_groups_sum_across_genes() -> None:
+    hits = _hits(
+        [
+            ("g1", "gyrA_S83I"),
+            ("g1", "parC_S80I"),
+            ("g2", "parE_S458A"),
+            ("g3", "gyrA_D87N"),
+            ("g4", "gyrA_S83I"),
+            ("g4", "parE_S458A"),
+        ]
+    )
+
+    burden = mutation_burden_matrix(
+        hits, ["g1", "g2", "g3", "g4"], groups={"qrdr": ["gyrA", "parC", "parE"]}
+    )
+    dense = pd.DataFrame(
+        burden.matrix.todense(), index=burden.genome_ids, columns=burden.feature_names
+    )
+
+    assert dense["qrdr>=1"].tolist() == [1, 1, 1, 1]
+    assert dense["qrdr>=2"].tolist() == [1, 0, 0, 1]
+
+
+def test_mutation_burden_ignores_a_substitution_reported_twice() -> None:
+    hits = _hits([("g1", "gyrA_S83I"), ("g1", "gyrA_S83I")])
+
+    burden = mutation_burden_matrix(hits, ["g1"], max_count=4)
+
+    assert burden.feature_names == ["gyrA>=1"]
+
+
+def test_mutation_burden_is_capped_at_max_count() -> None:
+    hits = _hits([("g1", f"gyrA_S8{i}I") for i in range(5)])
+
+    burden = mutation_burden_matrix(hits, ["g1"], max_count=2)
+
+    assert burden.feature_names == ["gyrA>=1", "gyrA>=2"]
+
+
+def test_mutation_burden_is_empty_when_nothing_was_called() -> None:
+    burden = mutation_burden_matrix(_hits([("g1", "oqxA")]), ["g1"])
+
+    assert burden.shape == (1, 0)
+
+
+def test_a_group_that_duplicates_a_gene_exactly_is_dropped() -> None:
+    # Every genome with a QRDR substitution has it in gyrA, so `qrdr>=1` would
+    # be the same column as `gyrA>=1` — and a penalised model would split one
+    # coefficient across the pair.
+    hits = _hits([("g1", "gyrA_S83I"), ("g2", "gyrA_D87N"), ("g3", "oqxA")])
+
+    burden = mutation_burden_matrix(
+        hits, ["g1", "g2", "g3"], groups={"qrdr": ["gyrA", "parC", "parE"]}
+    )
+
+    assert burden.feature_names == ["gyrA>=1"]
+
+
+def test_two_genes_that_merely_coincide_are_both_kept() -> None:
+    # parC and gyrA agree on this toy collection; on the next one they will not,
+    # and they are separate facts either way.
+    hits = _hits([("g1", "gyrA_S83I"), ("g1", "parC_S80I"), ("g2", "oqxA")])
+
+    burden = mutation_burden_matrix(hits, ["g1", "g2"])
+
+    assert burden.feature_names == ["gyrA>=1", "parC>=1"]

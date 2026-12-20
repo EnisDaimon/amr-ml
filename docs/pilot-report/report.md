@@ -1,24 +1,24 @@
 # AMR prediction report — ciprofloxacin
 
-Generated 2026-12-19T16:44:46+00:00 · revision `f27b9a4`
+Generated 2026-12-20T10:36:44+00:00 · revision `cfadd82`
 
 ## Headline
 
-Random K-fold reports **AUROC 0.974** for `gradient_boosting`; grouping folds by lineage brings the same model to **0.906** — an optimism of **0.068 AUROC**. The smaller number is the one that describes performance on a lineage the model has not seen.
+Random K-fold reports **AUROC 0.973** for `gradient_boosting`; grouping folds by lineage brings the same model to **0.899** — an optimism of **0.074 AUROC**. The smaller number is the one that describes performance on a lineage the model has not seen.
 
 ## Dataset
 
 | field              |     value |
 |:-------------------|----------:|
 | genomes            | 708       |
-| features           | 505       |
+| features           | 527       |
 | resistant          | 365       |
 | susceptible        | 343       |
 | resistance_rate    |   0.5155  |
 | clusters           | 206       |
 | largest_cluster    | 107       |
 | singleton_clusters | 135       |
-| feature_density    |   0.06949 |
+| feature_density    |   0.07269 |
 
 
 ### Genomes removed by QC
@@ -65,10 +65,10 @@ The tables below average AUROC over the outer folds. The ROC and precision-recal
 
 | model               | scheme          |   auroc_mean |   auroc_std |   auprc_mean |   balanced_accuracy_mean |   sensitivity_mean |   specificity_mean |   very_major_error_mean |   major_error_mean |   folds | inner_scheme    |
 |:--------------------|:----------------|-------------:|------------:|-------------:|-------------------------:|-------------------:|-------------------:|------------------------:|-------------------:|--------:|:----------------|
-| logistic_regression | phylogeny_aware |       0.9241 |      0.0996 |       0.9254 |                   0.8715 |             0.9014 |             0.8416 |                  0.0986 |             0.1584 |       5 | phylogeny_aware |
-| gradient_boosting   | phylogeny_aware |       0.9057 |      0.1050 |       0.8972 |                   0.8515 |             0.8875 |             0.8155 |                  0.1125 |             0.1845 |       5 | phylogeny_aware |
-| gradient_boosting   | random          |       0.9738 |      0.0119 |       0.9772 |                   0.9096 |             0.9096 |             0.9096 |                  0.0904 |             0.0904 |       5 | random          |
-| logistic_regression | random          |       0.9687 |      0.0179 |       0.9720 |                   0.8965 |             0.9096 |             0.8835 |                  0.0904 |             0.1165 |       5 | random          |
+| logistic_regression | phylogeny_aware |       0.9143 |      0.1095 |       0.9089 |                   0.8769 |             0.9179 |             0.8358 |                  0.0821 |             0.1642 |       5 | phylogeny_aware |
+| gradient_boosting   | phylogeny_aware |       0.8994 |      0.1256 |       0.8857 |                   0.8554 |             0.9013 |             0.8095 |                  0.0987 |             0.1905 |       5 | phylogeny_aware |
+| gradient_boosting   | random          |       0.9730 |      0.0137 |       0.9770 |                   0.9126 |             0.9068 |             0.9184 |                  0.0932 |             0.0816 |       5 | random          |
+| logistic_regression | random          |       0.9689 |      0.0179 |       0.9712 |                   0.9052 |             0.9123 |             0.8981 |                  0.0877 |             0.1019 |       5 | random          |
 
 
 Every metric, including standard deviations, is in `summary.csv`.
@@ -77,8 +77,8 @@ Every metric, including standard deviations, is in `summary.csv`.
 
 | model               |   random |   phylogeny_aware |   optimism |
 |:--------------------|---------:|------------------:|-----------:|
-| gradient_boosting   |   0.9738 |            0.9057 |     0.0681 |
-| logistic_regression |   0.9687 |            0.9241 |     0.0446 |
+| gradient_boosting   |   0.9730 |            0.8994 |     0.0736 |
+| logistic_regression |   0.9689 |            0.9143 |     0.0546 |
 
 
 ![Optimism](figures/optimism.png)
@@ -131,31 +131,31 @@ Every metric, including standard deviations, is in `summary.csv`.
 
 | feature                       |   importance | direction      |
 |:------------------------------|-------------:|:---------------|
-| amr_gene:parC_S80I            |       3.4191 | resistance     |
-| amr_gene:dfrA14               |       0.7925 | resistance     |
-| amr_gene:aac(6')-Ib-cr5       |       0.7621 | resistance     |
-| amr_gene:blaCTX-M-15          |       0.6908 | resistance     |
-| amr_gene:mph(A)               |       0.6659 | resistance     |
-| amr_gene:pcoE                 |       0.6179 | resistance     |
-| amr_gene:dfrA12               |       0.4998 | resistance     |
-| amr_gene:ompK35_N29TfsTer34   |       0.4094 | susceptibility |
-| amr_gene:ompK35_Y76Ter        |       0.0000 | susceptibility |
-| amr_gene:ompK35_Y318TerfsTer0 |       0.0000 | susceptibility |
-| amr_gene:ompK35_Y76TerfsTer0  |       0.0000 | susceptibility |
-| amr_gene:ompK35_Y173Ter       |       0.0000 | susceptibility |
-| amr_gene:ompK35_Y140IfsTer5   |       0.0000 | susceptibility |
-| amr_gene:ompK36_A16QfsTer16   |       0.0000 | susceptibility |
+| amr_gene:parC_S80I            |       1.4656 | resistance     |
+| mut_burden:gyrA>=1            |       1.2296 | resistance     |
+| mut_burden:parC>=1            |       0.9758 | resistance     |
+| amr_gene:dfrA14               |       0.8127 | resistance     |
+| amr_gene:aac(6')-Ib-cr5       |       0.7639 | resistance     |
+| amr_gene:mph(A)               |       0.6013 | resistance     |
+| amr_gene:pcoE                 |       0.5865 | resistance     |
+| amr_gene:blaCTX-M-15          |       0.5845 | resistance     |
+| amr_gene:ompK35_N29TfsTer34   |       0.5255 | susceptibility |
+| amr_gene:dfrA12               |       0.2425 | resistance     |
 | amr_gene:ompK35_Y108TerfsTer0 |       0.0000 | susceptibility |
-| amr_gene:ompK35_W316Ter       |       0.0000 | susceptibility |
-| amr_gene:ompK35_W230Ter       |       0.0000 | susceptibility |
-| amr_gene:ompK35_W133XfsTer12  |       0.0000 | susceptibility |
-| amr_gene:ompK35_Y26Ter        |       0.0000 | susceptibility |
-| amr_gene:ompK35_T96PfsTer7    |       0.0000 | susceptibility |
-| amr_gene:ompK35_W133Ter       |       0.0000 | susceptibility |
-| amr_gene:ompK35_V10GfsTer6    |       0.0000 | susceptibility |
+| amr_gene:ompK36_I38YfsTer1    |       0.0000 | susceptibility |
+| amr_gene:ompK36_Y137PfsTer29  |       0.0000 | susceptibility |
+| amr_gene:ompK36_V283PfsTer31  |       0.0000 | susceptibility |
+| amr_gene:ompK36_T136TDT       |       0.0000 | susceptibility |
+| amr_gene:ompK36_S45TfsTer16   |       0.0000 | susceptibility |
+| amr_gene:ompK36_Q313Ter       |       0.0000 | susceptibility |
+| amr_gene:ompK36_Q262PfsTer55  |       0.0000 | susceptibility |
+| amr_gene:ompK36_N68XfsTer42   |       0.0000 | susceptibility |
+| amr_gene:ompK36_N330TfsTer43  |       0.0000 | susceptibility |
+| amr_gene:ompK36_L32TfsTer4    |       0.0000 | susceptibility |
+| amr_gene:ompK36_L13RfsTer2    |       0.0000 | susceptibility |
+| amr_gene:ompK36_K277Ter       |       0.0000 | susceptibility |
+| amr_gene:ompK36_D135DD        |       0.0000 | susceptibility |
 | amr_gene:ompK36_D135DGD       |       0.0000 | susceptibility |
-| amr_gene:ompK35_S233LfsTer20  |       0.0000 | susceptibility |
-| amr_gene:ompK35_R60LfsTer31   |       0.0000 | susceptibility |
 
 _25 further row(s) omitted._
 
@@ -164,7 +164,7 @@ _25 further row(s) omitted._
 
 |   top_n |   features matching a known mechanism |   fraction |
 |--------:|--------------------------------------:|-----------:|
-|      50 |                                    14 |     0.2800 |
+|      50 |                                    10 |     0.2000 |
 
 
 Recovered determinants: `none`
@@ -172,15 +172,15 @@ Recovered determinants: `none`
 High-importance features that map to nothing known are listed below. These are the rows worth a second look — occasionally a novel association, far more often a lineage marker that survived grouping:
 
 - `amr_gene:dfrA14`
-- `amr_gene:blaCTX-M-15`
 - `amr_gene:mph(A)`
 - `amr_gene:pcoE`
-- `amr_gene:dfrA12`
+- `amr_gene:blaCTX-M-15`
 - `amr_gene:ompK35_N29TfsTer34`
-- `amr_gene:ompK35_Y76Ter`
-- `amr_gene:ompK35_Y318TerfsTer0`
-- `amr_gene:ompK35_Y76TerfsTer0`
-- `amr_gene:ompK35_Y173Ter`
+- `amr_gene:dfrA12`
+- `amr_gene:ompK35_Y108TerfsTer0`
+- `amr_gene:ompK36_I38YfsTer1`
+- `amr_gene:ompK36_Y137PfsTer29`
+- `amr_gene:ompK36_V283PfsTer31`
 
 ## Reproducing this run
 
@@ -192,8 +192,8 @@ snakemake --profile workflow/profiles/test   # the run in this report, if test p
 
 | key                | value                             |
 |:-------------------|:----------------------------------|
-| generated_utc      | 2026-12-19T16:44:46+00:00         |
-| git_revision       | f27b9a4                           |
+| generated_utc      | 2026-12-20T10:36:44+00:00         |
+| git_revision       | cfadd82                           |
 | python             | 3.13.9                            |
 | platform           | macOS-27.3-arm64-arm-64bit-Mach-O |
 | version_numpy      | 2.5.5                             |

@@ -1,5 +1,5 @@
 model,scheme,auroc_mean,auroc_std,auprc_mean,auprc_std,accuracy_mean,accuracy_std,balanced_accuracy_mean,balanced_accuracy_std,f1_mean,f1_std,mcc_mean,mcc_std,sensitivity_mean,sensitivity_std,specificity_mean,specificity_std,very_major_error_mean,very_major_error_std,major_error_mean,major_error_std,folds,inner_scheme,runtime_seconds
-logistic_regression,phylogeny_aware,0.9241,0.0996,0.9254,0.0971,0.8722,0.1095,0.8715,0.1121,0.8846,0.0863,0.7616,0.1955,0.9014,0.0945,0.8416,0.2298,0.0986,0.0945,0.1584,0.2298,5,phylogeny_aware,3.29
-gradient_boosting,phylogeny_aware,0.9057,0.105,0.8972,0.102,0.8525,0.0951,0.8515,0.0978,0.8655,0.0714,0.7225,0.1671,0.8875,0.0915,0.8155,0.2172,0.1125,0.0915,0.1845,0.2172,5,phylogeny_aware,327.63
-gradient_boosting,random,0.9738,0.0119,0.9772,0.0097,0.9096,0.0215,0.9096,0.0214,0.912,0.0215,0.8192,0.043,0.9096,0.0254,0.9096,0.0194,0.0904,0.0254,0.0904,0.0194,5,random,341.99
-logistic_regression,random,0.9687,0.0179,0.972,0.0144,0.8969,0.0382,0.8965,0.0381,0.9008,0.0373,0.794,0.0767,0.9096,0.043,0.8835,0.0366,0.0904,0.043,0.1165,0.0366,5,random,3.61
+logistic_regression,phylogeny_aware,0.9143,0.1095,0.9089,0.1149,0.878,0.0979,0.8769,0.1007,0.8912,0.0757,0.7728,0.1695,0.9179,0.0753,0.8358,0.2138,0.0821,0.0753,0.1642,0.2138,5,phylogeny_aware,3.97
+gradient_boosting,phylogeny_aware,0.8994,0.1256,0.8857,0.1296,0.8568,0.0839,0.8554,0.0868,0.8715,0.0595,0.7282,0.1431,0.9013,0.0573,0.8095,0.2003,0.0987,0.0573,0.1905,0.2003,5,phylogeny_aware,317.05
+gradient_boosting,random,0.973,0.0137,0.977,0.0103,0.9125,0.0261,0.9126,0.026,0.9142,0.0263,0.8251,0.052,0.9068,0.0317,0.9184,0.0236,0.0932,0.0317,0.0816,0.0236,5,random,310.5
+logistic_regression,random,0.9689,0.0179,0.9712,0.0155,0.9054,0.036,0.9052,0.0359,0.9084,0.0354,0.8108,0.0721,0.9123,0.0403,0.8981,0.0328,0.0877,0.0403,0.1019,0.0328,5,random,4.13

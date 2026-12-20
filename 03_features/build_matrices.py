@@ -29,7 +29,12 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "src"))
 import pandas as pd
 
 from amrml.config import load_config
-from amrml.features import hits_to_matrix, marker_presence_matrix, parse_pangenome_matrix
+from amrml.features import (
+    hits_to_matrix,
+    marker_presence_matrix,
+    mutation_burden_matrix,
+    parse_pangenome_matrix,
+)
 from amrml.kmers import kmer_presence_matrix, parse_unitig_matrix
 from amrml.matrices import concat_features
 
@@ -134,6 +139,29 @@ def main(argv: list[str] | None = None) -> int:
 
     if "amr_gene" in requested:
         components.append(amr)
+
+    # --- mutation burden ------------------------------------------------------
+    if "mutation_burden" in requested:
+        burden = mutation_burden_matrix(
+            hits,
+            genome_ids,
+            max_count=int(config.get("features.mutation_burden.max_count", 4)),
+            groups={
+                str(name): list(genes)
+                for name, genes in dict(
+                    config.get("features.mutation_burden.groups", {}) or {}
+                ).items()
+            },
+        )
+        if burden.shape[1]:
+            burden.save(outdir / "mutation_burden_matrix.npz")
+            components.append(burden)
+            LOGGER.info("mutation_burden matrix: %s", burden.shape)
+        else:
+            LOGGER.warning(
+                "mutation_burden requested but no point substitutions were called; "
+                "skipping the feature set"
+            )
 
     if not components:
         raise SystemExit("features.types produced no feature sets")

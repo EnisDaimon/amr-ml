@@ -226,11 +226,51 @@ do. The disagreements are not noise — they are isolates sitting between two
 breakpoints, which is the clinically interesting population and the one both
 models get wrong most often.
 
-### What that suggests
+### Acting on that: a mutation-burden feature, and a null result
 
-A mutation *count* over the QRDR, rather than 505 independent presence/absence
-columns, is the feature this data is asking for, and the pipeline does not
-build it. That is the most concrete improvement these two runs point to.
+The obvious conclusion from the table above is that a mutation *count*, rather
+than 505 independent presence/absence columns, is the feature this data is
+asking for. So it was built: `features.mutation_burden` counts point
+substitutions per gene and emits them as ordinal thresholds — `gyrA>=1`,
+`gyrA>=2`, `parC>=1` — plus any gene groups the config names, such as
+`qrdr: [gyrA, parC, parE]`. Thresholds rather than an integer column, because
+the rest of the pipeline assumes a binary matrix and because a dose-response
+that bends is exactly what the table shows. On this collection it adds 22
+features to 505.
+
+**It made no difference to held-out performance.**
+
+| Logistic regression, phylogeny-aware | Without burden | With burden |
+|---|---|---|
+| Ciprofloxacin | 0.9241 | 0.9143 |
+| Levofloxacin | 0.8907 | 0.8927 |
+
+Per fold, paired, the change is −0.010 for ciprofloxacin (folds: −0.000, +0.002,
+−0.004, −0.020, −0.027) and +0.002 for levofloxacin (−0.013, +0.004, +0.001,
++0.006, +0.012). The standard deviation of the metric itself across folds is
+0.12. Neither drug moved.
+
+The features are not noise — `gyrA>=1` is the single largest coefficient in the
+levofloxacin model and third largest in the ciprofloxacin one. They are
+*redundant*. A penalised linear model over individual substitution indicators
+already sums them, and a weighted sum of indicators is a count in all but name;
+gradient boosting can split on the same columns. The thresholds add only the
+ability to bend that count non-linearly, and that bend is apparently worth
+nothing here. They displace the individual columns in the importance ranking
+rather than adding to the model.
+
+Building it also turned up a defect worth keeping: `qrdr>=1` and `gyrA>=1` are
+the same column on this collection, because every isolate with a QRDR
+substitution has one in *gyrA*. Two identical columns are not free — a penalised
+model splits one coefficient between them, so a real effect ranks at half its
+size, twice. A group column that exactly duplicates a per-gene column is now
+dropped; per-gene columns that merely coincide are kept, since on another
+collection they will not.
+
+The honest summary: the feature is implemented, configurable and tested, it is
+on by default, and on the data measured here it buys nothing. It is left in
+because it is mechanistically the right encoding and because a negative result
+that is only in a commit message stops being a result.
 
 ## What still did not run
 

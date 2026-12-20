@@ -1,3 +1,4 @@
 kind	genomes	features
 amr_gene	708	505
-combined	708	505
+mut_burden	708	22
+combined	708	527

@@ -8,8 +8,8 @@ ciprofloxacin.
 
 | Model | Random K-fold | Phylogeny-aware | Optimism |
 |---|---|---|---|
-| Gradient boosting | 0.9738 ± 0.012 | 0.9057 ± 0.105 | 0.068 |
-| Logistic regression | 0.9687 ± 0.018 | **0.9241 ± 0.100** | 0.045 |
+| Gradient boosting | 0.9730 ± 0.012 | 0.8994 ± 0.106 | 0.074 |
+| Logistic regression | 0.9689 ± 0.018 | **0.9143 ± 0.122** | 0.055 |
 | `known_genes` baseline | 0.5175 | 0.5173 | — |
 | `majority` baseline | 0.5000 | 0.5000 | — |
 | Lineage identity alone | 0.9077 | 0.5000 | 0.408 |
@@ -57,10 +57,10 @@ two columns is a difference between the drugs, not between two samples.
 | | Ciprofloxacin | Levofloxacin |
 |---|---|---|
 | Genomes | 708 (365 R / 343 S) | 704 (293 R / 411 S) |
-| Logistic regression, random | 0.9687 | 0.9537 |
-| Logistic regression, **phylogeny-aware** | **0.9241** | **0.8907** |
-| Gradient boosting, phylogeny-aware | 0.9057 | 0.8896 |
-| Optimism, best model | 0.045 | 0.063 |
+| Logistic regression, random | 0.9689 | 0.9587 |
+| Logistic regression, **phylogeny-aware** | **0.9143** | **0.8927** |
+| Gradient boosting, phylogeny-aware | 0.8994 | 0.8878 |
+| Optimism, best model | 0.055 | 0.066 |
 | Lineage identity alone, random | 0.9077 | 0.9182 |
 | `known_genes` baseline | 0.517 | 0.518 |
 
@@ -74,6 +74,26 @@ variants that are not on the curated list; the ciprofloxacin model takes
 `parC_S80I` and then spends its remaining weight on plasmid co-carriage markers
 (`dfrA14`, `blaCTX-M-15`, `mph(A)`). Details and the dose-response table in
 [`docs/pilot.md`](docs/pilot.md).
+
+### A feature that should have helped and did not
+
+The table above said the models were missing a mutation *count*, so
+`features.mutation_burden` was added: point substitutions per gene as ordinal
+thresholds (`gyrA>=1`, `gyrA>=2`, `parC>=1`), plus configurable gene groups.
+22 features on top of 505.
+
+| Logistic regression, phylogeny-aware | Without burden | With burden |
+|---|---|---|
+| Ciprofloxacin | 0.9241 | 0.9143 |
+| Levofloxacin | 0.8907 | 0.8927 |
+
+Paired per fold the change is −0.010 and +0.002, against a fold-to-fold standard
+deviation of 0.12 in the metric itself. The thresholds are not noise —
+`gyrA>=1` is the largest coefficient in the levofloxacin model — they are
+redundant: a penalised linear model over individual substitution indicators
+already sums them, and a weighted sum of indicators is a count in all but name.
+The numbers in the tables above are the with-burden run, which is what the
+committed reports contain.
 
 Reports and figures, committed verbatim:
 [`docs/pilot-report/`](docs/pilot-report/report.md) (ciprofloxacin) and

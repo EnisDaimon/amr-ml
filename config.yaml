@@ -36,7 +36,21 @@ annotate:
     organism: Klebsiella_pneumoniae
 
 features:
-  types: [gene_pa, kmer, amr_gene]
+  types: [gene_pa, kmer, amr_gene, mutation_burden]
+  # How many point substitutions an isolate carries in a gene, encoded as
+  # ordinal thresholds (gyrA>=1, gyrA>=2, ...). Presence/absence of individual
+  # substitutions cannot say "three of them", and for fluoroquinolones the
+  # count is most of the signal.
+  #
+  # Measured, and worth knowing before you rely on it: these features rank at
+  # the very top of the importance table and change held-out AUROC by less than
+  # a hundredth on both drugs tested — a penalised linear model over the
+  # individual substitutions already sums them. See docs/pilot.md.
+  mutation_burden:
+    max_count: 4
+    groups:
+      # The quinolone-resistance-determining region, counted as one unit.
+      qrdr: [gyrA, parC, parE]
   pangenome:
     tool: panaroo           # panaroo | roary
     min_frequency: 0.01     # drop genes seen in <1% of genomes
