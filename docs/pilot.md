@@ -82,23 +82,23 @@ not beaten this baseline.
 The full report this section summarises is in [`pilot-report/`](pilot-report/report.md).
 
 With AMRFinderPlus installed from bioconda the whole pipeline ran: 708
-annotations in 5h 46m on eight cores, no failures, 505 curated determinants as
-features.
+annotations in 5h 46m on eight cores, no failures, and 527 features: 505 curated
+determinants plus the 22 mutation-burden thresholds described below.
 
 | Model | Random K-fold | Phylogeny-aware | Optimism |
 |---|---|---|---|
-| Gradient boosting | 0.9738 | 0.9057 | **0.068** |
-| Logistic regression | 0.9687 | 0.9241 | **0.045** |
+| Gradient boosting | 0.9730 | 0.8994 | **0.074** |
+| Logistic regression | 0.9689 | 0.9143 | **0.055** |
 
 Two things are worth noticing.
 
-**The optimism is far smaller than the lineage-only baseline predicted** — 0.045
+**The optimism is far smaller than the lineage-only baseline predicted** — 0.055
 against 0.408. That is the result a curated-determinant feature set should give:
 *parC* and *gyrA* substitutions are carried on the chromosome and recur across
 lineages, so a model built on them transfers to a lineage it has never seen in a
 way a lineage indicator cannot. The gap is not zero, and the fold-to-fold spread
 tells the rest of the story: under random folds the AUROC standard deviation is
-0.018, under grouped folds it is 0.100. Held-out lineages are not interchangeable,
+0.018, under grouped folds it is 0.110. Held-out lineages are not interchangeable,
 and a single grouped estimate is much less stable than the random one looks.
 
 **Logistic regression beats gradient boosting under grouping and loses under
@@ -169,14 +169,14 @@ ciprofloxacin phenotype. It is not an independent sample.
 |---|---|---|
 | Genomes | 708 (365 R / 343 S) | 704 (293 R / 411 S) |
 | Lineage clusters | 206 | 204 |
-| Logistic regression, random | 0.9687 | 0.9537 |
-| Logistic regression, grouped | **0.9241** | **0.8907** |
-| Gradient boosting, grouped | 0.9057 | 0.8896 |
-| Optimism (best model) | 0.045 | 0.063 |
-| Lineage identity alone, random | 0.9077 | 0.9182 |
-| `known_genes` baseline | 0.517 | 0.518 |
+| Logistic regression, random | 0.9689 | 0.9587 |
+| Logistic regression, grouped | **0.9143** | **0.8927** |
+| Gradient boosting, grouped | 0.8994 | 0.8878 |
+| Optimism (best model) | 0.055 | 0.066 |
+| Lineage identity alone, random | 0.9084 | 0.9182 |
+| `known_genes` baseline | 0.517 | 0.515 |
 
-Levofloxacin is the harder label by about 0.03 AUROC, the `known_genes`
+Levofloxacin is the harder label by about 0.02 AUROC, the `known_genes`
 baseline fails identically — *oqxAB* is intrinsic whatever the drug — and the
 two models converge rather than inverting as they did for ciprofloxacin.
 

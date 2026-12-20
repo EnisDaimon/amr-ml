@@ -3,29 +3,29 @@
 ## Real data: 708 *K. pneumoniae* genomes
 
 The whole pipeline, run end to end on real BV-BRC assemblies: 708 genomes
-(365 R / 343 S), 206 lineage clusters, 505 curated AMR determinants as features,
-ciprofloxacin.
+(365 R / 343 S), 206 lineage clusters, 527 features — 505 curated AMR
+determinants plus 22 mutation-burden thresholds — ciprofloxacin.
 
 | Model | Random K-fold | Phylogeny-aware | Optimism |
 |---|---|---|---|
-| Gradient boosting | 0.9730 ± 0.012 | 0.8994 ± 0.106 | 0.074 |
-| Logistic regression | 0.9689 ± 0.018 | **0.9143 ± 0.122** | 0.055 |
+| Gradient boosting | 0.9730 ± 0.014 | 0.8994 ± 0.126 | 0.074 |
+| Logistic regression | 0.9689 ± 0.018 | **0.9143 ± 0.110** | 0.055 |
 | `known_genes` baseline | 0.5175 | 0.5173 | — |
 | `majority` baseline | 0.5000 | 0.5000 | — |
-| Lineage identity alone | 0.9077 | 0.5000 | 0.408 |
+| Lineage identity alone | 0.9084 | 0.5000 | 0.408 |
 
 Read the table from the bottom up. **Lineage identity alone scores 0.908 under
 random folds** — no genes, no k-mers, nothing biological, just a one-hot
 indicator of which clonal cluster a genome belongs to. Any random-CV number
-below that is worth nothing, and the gradient boosting model's 0.974 is worth
+below that is worth nothing, and the gradient boosting model's 0.973 is worth
 only what it adds on top.
 
-Grouping the folds by lineage settles it: the gene-based model holds at 0.91–0.92
+Grouping the folds by lineage settles it: the gene-based model holds at 0.90–0.91
 while the lineage-only model falls to chance. Curated determinants transfer
 across lineages; clone membership does not. The optimism gap for the real model
-is 0.045–0.068, far smaller than the 0.408 the lineage baseline suggested was
-available — but the standard deviation across grouped folds is 0.10 against 0.018
-under random folds, so a single grouped estimate is much less stable than the
+is 0.055–0.074, far smaller than the 0.408 the lineage baseline suggested was
+available — but the standard deviation across grouped folds is 0.11–0.13 against
+0.014–0.018 under random folds, so a single grouped estimate is much less stable than the
 random one looks.
 
 Two findings worth the run on their own:
@@ -61,8 +61,8 @@ two columns is a difference between the drugs, not between two samples.
 | Logistic regression, **phylogeny-aware** | **0.9143** | **0.8927** |
 | Gradient boosting, phylogeny-aware | 0.8994 | 0.8878 |
 | Optimism, best model | 0.055 | 0.066 |
-| Lineage identity alone, random | 0.9077 | 0.9182 |
-| `known_genes` baseline | 0.517 | 0.518 |
+| Lineage identity alone, random | 0.9084 | 0.9182 |
+| `known_genes` baseline | 0.517 | 0.515 |
 
 Levofloxacin is the harder label, and the reason is mechanistically specific:
 the two drugs have different breakpoints over the same mutations. Carrying any

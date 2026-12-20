@@ -1,0 +1,3 @@
+model	scheme	auroc_mean	auroc_std	auprc_mean	auprc_std	accuracy_mean	accuracy_std	balanced_accuracy_mean	balanced_accuracy_std	f1_mean	f1_std	mcc_mean	mcc_std	sensitivity_mean	sensitivity_std	specificity_mean	specificity_std	very_major_error_mean	very_major_error_std	major_error_mean	major_error_std	folds	inner_scheme	runtime_seconds
+logistic_regression	phylogeny_aware	0.5	0.0	0.4732	0.1603	0.5268	0.1603	0.5	0.0	0.0	0.0	0.0	0.0	0.0	0.0	1.0	0.0	1.0	0.0	0.0	0.0	5	phylogeny_aware	0.12
+logistic_regression	random	0.9182	0.018	0.8824	0.0117	0.8437	0.0128	0.8436	0.0123	0.8178	0.0142	0.6834	0.0252	0.843	0.0332	0.8443	0.0312	0.157	0.0332	0.1557	0.0312	5	random	0.06

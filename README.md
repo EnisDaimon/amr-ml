@@ -11,7 +11,8 @@ of the apparent accuracy is an artefact of who is in the database.
 > identity — no genes, no k-mers, no variants — scores AUROC 0.908 under random
 > cross-validation and 0.500 under phylogeny-aware folds.** That is the bar any
 > random-CV number has to clear before it means anything. The real gene-based
-> model reaches 0.973 random / **0.914 phylogeny-aware**, and its top coefficient
+> model reaches 0.969 random / **0.914 phylogeny-aware** (logistic regression,
+> the better of the two under grouping), and its top coefficient
 > is *parC* S80I — the textbook quinolone mechanism. The same 704 genomes
 > re-labelled for levofloxacin give 0.893 phylogeny-aware, and the gap between
 > the two drugs turns out to be their breakpoints over the same mutations. See
@@ -37,8 +38,8 @@ The difference between them is the headline output.
 > **simulated** test profile, which is the only setting where the true causal
 > features are known and the claims can therefore be checked. The real 708-genome
 > runs — ciprofloxacin and levofloxacin — are in [`docs/pilot.md`](docs/pilot.md);
-> they used curated AMR determinants
-> only, since Panaroo and `unitig-counter` have no osx-arm64 build.
+> they used curated AMR determinants and their per-gene mutation burden only,
+> since Panaroo and `unitig-counter` have no osx-arm64 build.
 > `BENCHMARK.md` records what has and has not been measured.
 
 ## Quickstart
@@ -55,7 +56,7 @@ pip install -e ".[dev,workflow]"
 snakemake --profile workflow/profiles/test
 ```
 
-That runs all six stages on 150 simulated genomes in about two minutes, with no
+That runs all six stages on 120 simulated genomes in about two minutes, with no
 network access, no conda and no bioinformatics tools installed. It writes
 `results/test/latest/report.md`. Without Snakemake:
 
@@ -135,7 +136,7 @@ QC is a Snakemake checkpoint and where the labels are allowed to enter.
 06_report/       figures and the versioned report
 src/amrml/       the library the stage scripts are thin wrappers around
 workflow/        Snakemake rules, profiles, conda environments
-tests/           78 tests, including an end-to-end run
+tests/           100 tests, including an end-to-end run
 config.yaml      every pipeline parameter
 config.test.yaml the test profile, as an `extends:` overlay
 ```
@@ -148,8 +149,11 @@ tools it needs and the decisions worth knowing.
 Three things have to be right for the grouped number to mean anything.
 
 **1. The groups must be real.** Lineages come from MinHash sketches → Mash
-distances → hierarchical clustering cut at ~2% nucleotide divergence, not from
-metadata labels. On the simulated collection this recovers the planted lineages
+distances → hierarchical clustering cut at a configured Mash distance, not from
+metadata labels. The default is 0.005; the real-data pilot is where that number
+comes from, since the original 0.02 put 700 of 708 *K. pneumoniae* genomes in one
+cluster and would have turned grouped folds back into random ones without
+failing. On the simulated collection this recovers the planted lineages
 exactly, which is checked by a test.
 
 **2. The folds must actually be clean.** `leakage.tsv` reports, per fold, how
@@ -195,7 +199,8 @@ and a model that cannot beat it has earned nothing.
 ## Configuration
 
 Everything is in `config.yaml`: species and taxon, antibiotic, QC thresholds,
-annotation tools, feature types and frequency filters, clustering threshold,
+annotation tools, feature types and frequency filters, mutation-burden genes
+and groups, clustering threshold,
 model list, CV schemes and fold counts, and the known determinants used to judge
 concordance. Nothing is hard-coded in the scripts.
 
@@ -234,7 +239,7 @@ pytest -m "not slow"
 pytest
 ```
 
-78 tests. The ones that matter most:
+100 tests. The ones that matter most:
 
 - **`test_cv.py`** — grouped folds share no cluster; random folds demonstrably
   do; every genome is tested exactly once; single-class folds are dropped.
@@ -257,7 +262,11 @@ executes the test profile, and uploads the resulting report as an artifact.
 
 ## Limitations
 
-- **No large real run yet.** Every number in this README is from simulated data.
+- **Real runs so far are one species and one drug class.** 708
+  *K. pneumoniae* genomes, ciprofloxacin and levofloxacin, curated AMR
+  determinants only — no pan-genome or k-mer features, since Panaroo and
+  `unitig-counter` have no osx-arm64 build, and no geographically held-out
+  validation set. The worked example in this README is still simulated data.
 - **Lineage clustering is all-pairs**, which gets uncomfortable past a few
   thousand genomes. `mash dist` or PopPUNK output can be supplied with
   `--distances`; the clustering threshold is a blunt instrument either way.
@@ -266,13 +275,16 @@ executes the test profile, and uploads the resulting report as an artifact.
   enumerating every k-mer.
 - **Exact-containment feature mapping is strict.** It suits simulated markers;
   real unitigs need `blast_features`.
-- **One antibiotic at a time.** Cross-resistance between drugs is not modelled.
+- **One antibiotic per run.** Two drugs have been run over the same genomes and
+  compared, but nothing models cross-resistance jointly.
 - **BV-BRC field names change between releases.** If a query starts returning
   empty frames, check the API docs before assuming the code is wrong.
 
 ## References
 
-- BV-BRC — <https://www.bv-brc.org/> (the data API: `/api/genome`, `/api/genome_amr`)
+- BV-BRC — <https://www.bv-brc.org/> (the data API cores used here: `genome`,
+  `genome_amr`, `genome_sequence`. `www.bv-brc.org/api` serves a bot challenge to
+  non-browser clients; this code queries `p3.theseed.org/services/data_api`)
 - Earle et al. 2016, *Identifying lineage effects when controlling for population
   structure improves power in bacterial association studies*, Nat Microbiol
 - Lees et al. 2018, *pyseer: a comprehensive tool for microbial pangenome-wide
