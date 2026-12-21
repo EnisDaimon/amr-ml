@@ -13,9 +13,13 @@ that an unexplained AUC is not.
 
 from __future__ import annotations
 
+import contextlib
 import logging
+import os
 import shutil
 import subprocess
+import tempfile
+from collections.abc import Iterator
 from pathlib import Path
 
 import pandas as pd
@@ -112,6 +116,39 @@ def run_prokka(
 # Curated AMR determinants
 # --------------------------------------------------------------------------- #
 
+@contextlib.contextmanager
+def _space_free_path(path: Path) -> Iterator[Path]:
+    """Yield *path*, or a symlink to it whose own path has no whitespace.
+
+    Worked around here because it is not ours to fix: AMRFinderPlus delegates
+    Shiga-toxin typing to StxTyper, and StxTyper 1.0.45 interpolates the input
+    path into a shell command for ``makeblastdb`` without quoting it. A path
+    containing a space therefore splits into two arguments, the BLAST database
+    is never built, and the step dies reading a log it never wrote::
+
+        *** ERROR ***
+        Cannot open '$TMPDIR/stxtyper.XXXXXXdb.log'
+
+    This is invisible on most species. StxTyper runs only for
+    ``--organism Escherichia``, so the same assemblies in the same directory
+    annotate cleanly as Klebsiella and fail as E. coli — which is how it
+    survived a whole pilot unnoticed. A symlink costs nothing and keeps the
+    real assemblies where the rest of the pipeline expects them.
+    """
+    if not any(char.isspace() for char in str(path)):
+        yield path
+        return
+    with tempfile.TemporaryDirectory(prefix="amrml-nospace-") as tmp:
+        link = Path(tmp) / path.name
+        if any(char.isspace() for char in str(link)):  # pragma: no cover - exotic TMPDIR
+            raise RuntimeError(
+                f"temporary directory {tmp!r} also contains whitespace; "
+                "set TMPDIR to a path without spaces"
+            )
+        os.symlink(path.resolve(), link)
+        yield link
+
+
 def run_amrfinder(
     fasta: str | Path, output: str | Path, organism: str = "Klebsiella_pneumoniae", threads: int = 4
 ) -> Path:
@@ -119,17 +156,18 @@ def run_amrfinder(
     require_tool("amrfinder", "conda install -c bioconda ncbi-amrfinderplus")
     output = Path(output)
     output.parent.mkdir(parents=True, exist_ok=True)
-    _run(
-        [
-            "amrfinder",
-            "--nucleotide", str(fasta),
-            "--organism", organism,
-            "--threads", str(threads),
-            "--plus",
-            "--output", str(output),
-        ],
-        log_path=output.with_suffix(".log"),
-    )
+    with _space_free_path(Path(fasta)) as nucleotide:
+        _run(
+            [
+                "amrfinder",
+                "--nucleotide", str(nucleotide),
+                "--organism", organism,
+                "--threads", str(threads),
+                "--plus",
+                "--output", str(output),
+            ],
+            log_path=output.with_suffix(".log"),
+        )
     return output
 
 

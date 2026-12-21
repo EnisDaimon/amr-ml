@@ -6,7 +6,13 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from amrml.annotate import combine_hits, parse_amrfinder, parse_rgi, scan_markers
+from amrml.annotate import (
+    _space_free_path,
+    combine_hits,
+    parse_amrfinder,
+    parse_rgi,
+    scan_markers,
+)
 from amrml.config import Config
 from amrml.features import (
     align_dataset,
@@ -350,3 +356,42 @@ def test_two_genes_that_merely_coincide_are_both_kept() -> None:
     burden = mutation_burden_matrix(hits, ["g1", "g2"])
 
     assert burden.feature_names == ["gyrA>=1", "parC>=1"]
+
+
+# --------------------------------------------------------------------------- #
+# StxTyper's unquoted input path
+# --------------------------------------------------------------------------- #
+
+
+def test_space_free_path_passes_clean_paths_through(tmp_path):
+    """A path with no whitespace is handed back untouched — no symlink, no copy."""
+    fasta = tmp_path / "562.15162.fna"
+    fasta.write_text(">c1\nACGT\n", encoding="utf-8")
+    with _space_free_path(fasta) as staged:
+        assert staged == fasta
+
+
+def test_space_free_path_hides_spaces_from_stxtyper(tmp_path):
+    """A path containing a space is replaced by a whitespace-free symlink.
+
+    StxTyper 1.0.45 interpolates this path into an unquoted shell command, so a
+    space silently breaks AMRFinderPlus — but only for ``--organism Escherichia``,
+    which is the one organism that triggers the Shiga-toxin step. The regression
+    this guards is therefore invisible on K. pneumoniae.
+    """
+    spaced = tmp_path / "Application Support" / "genomes"
+    spaced.mkdir(parents=True)
+    fasta = spaced / "562.15162.fna"
+    fasta.write_text(">c1\nACGT\n", encoding="utf-8")
+
+    with _space_free_path(fasta) as staged:
+        assert staged != fasta
+        assert not any(char.isspace() for char in str(staged))
+        assert staged.name == fasta.name
+        # It must still be the same bytes, or the annotation is of nothing.
+        assert staged.read_text(encoding="utf-8") == ">c1\nACGT\n"
+        staged_dir = staged.parent
+
+    # And the staging directory is cleaned up when the block exits.
+    assert not staged_dir.exists()
+    assert fasta.exists()
