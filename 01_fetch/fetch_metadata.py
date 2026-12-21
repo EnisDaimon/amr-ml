@@ -62,7 +62,15 @@ def main(argv: list[str] | None = None) -> int:
         taxon_id = int(config.require("data.taxon_id"))
         LOGGER.info("querying BV-BRC for taxon %d", taxon_id)
         # Phenotypes first: they define which genomes are worth having at all.
-        phenotypes = fetch_amr_phenotypes(taxon_id, antibiotic=antibiotic)
+        # The limit has to clear the species' full phenotype count or the
+        # collection is sampled from a truncated slice; fetch_amr_phenotypes
+        # warns when it does not. E. coli carries ~240k ciprofloxacin rows
+        # against K. pneumoniae's ~1.6k, so this is species-dependent.
+        phenotypes = fetch_amr_phenotypes(
+            taxon_id,
+            antibiotic=antibiotic,
+            limit=int(config.get("data.phenotype_limit", 1_000_000)),
+        )
         phenotypes.to_csv(outdir / "phenotypes.tsv", sep="\t", index=False)
 
     labels = harmonise_phenotypes(phenotypes, antibiotic)

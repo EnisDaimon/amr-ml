@@ -14,6 +14,7 @@ from __future__ import annotations
 import io
 import json
 import logging
+import re
 import threading
 import time
 import urllib.error
@@ -131,8 +132,40 @@ def _request(
     raise RuntimeError(f"giving up on {url}") from last_error
 
 
+def count_matching(core: str, rql: str) -> int | None:
+    """How many rows *rql* matches in *core*, or ``None`` if the API won't say.
+
+    The data API reports the full match count in a ``Content-Range`` header even
+    when the body is capped, which is the only way to tell a query that returned
+    everything from one that was truncated at its limit.
+    """
+    url = f"{API_ROOT}/{core}/?" + "&".join([rql, "select(genome_id)", "limit(1)"])
+    request = urllib.request.Request(
+        url, headers={"User-Agent": USER_AGENT, "Accept": "application/json"}
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=60.0) as response:
+            header = response.headers.get("Content-Range", "")
+    except (urllib.error.URLError, TimeoutError, OSError):  # pragma: no cover - network
+        return None
+    match = re.search(r"/(\d+)\s*$", header)
+    return int(match.group(1)) if match else None
+
+
 def _query(core: str, rql: str, fields: tuple[str, ...], limit: int) -> pd.DataFrame:
     """Run one paged RQL query against a BV-BRC data core and return a frame."""
+    total = count_matching(core, rql)
+    if total is not None and total > limit:
+        # Not fatal, but it silently turns "a sample of the species" into "a
+        # sample of whichever rows the API happens to return first", which is
+        # submission order, not random. Raise the caller's limit instead.
+        LOGGER.warning(
+            "%s: %d rows match but the limit is %d — the collection will be drawn "
+            "from a truncated, non-random slice",
+            core,
+            total,
+            limit,
+        )
     frames: list[pd.DataFrame] = []
     page_size = min(limit, 25_000)
     offset = 0
@@ -192,7 +225,7 @@ def fetch_metadata_for_genomes(genome_ids: Sequence[str], batch_size: int = 150)
 
 
 def fetch_amr_phenotypes(
-    taxon_id: int, antibiotic: str | None = None, limit: int = 200_000
+    taxon_id: int, antibiotic: str | None = None, limit: int = 1_000_000
 ) -> pd.DataFrame:
     """Laboratory AMR phenotypes for genomes of *taxon_id*.
 
