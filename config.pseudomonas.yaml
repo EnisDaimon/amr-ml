@@ -1,0 +1,154 @@
+# Third species: meropenem in *Pseudomonas aeruginosa*.
+#
+# This profile exists to test a prediction, written down before the run.
+#
+# Two species in, the pattern is: the *opportunity* to cheat is a property of
+# the collection and was identical in both (lineage identity alone scored 0.907
+# and 0.908 under random folds), while the *optimism* of the real model
+# depended on whether a strong causal feature was in the matrix — gyrA S83L for
+# E. coli ciprofloxacin, nothing that good for K. pneumoniae. That explanation
+# was fitted to two observations, and any curve through two points fits
+# perfectly. It is worth something only if it predicts a third case before the
+# third case is run.
+#
+# The prediction: meropenem resistance in P. aeruginosa is driven by routes a
+# presence/absence list over curated determinants cannot see —
+#
+#   * oprD loss: a porin gene losing function. Not a gene arriving, a gene
+#     breaking. AMRFinderPlus does not report it as a resistance gene.
+#   * ampC derepression: overexpression of an enzyme already present, through
+#     mutations in ampD/ampR/dacB.
+#   * mexAB-oprM upregulation: again, regulatory mutations.
+#
+# So the feature matrix should be weak, the model should have to lean on
+# lineage, and the optimism gap should come out *larger* than K. pneumoniae's
+# 0.074. If it does, the explanation survives a test it could have failed. If
+# it does not, the explanation is wrong, which is worth more than a third
+# confirming data point.
+#
+# A second thing written down in advance: AUROC may land low, perhaps 0.65-0.75.
+# That is not a failure. A low score together with a large optimism gap is the
+# signature of exactly the diagnosis above, and should be reported as such
+# rather than tuned away.
+#
+#   snakemake --config config_path=config.pseudomonas.yaml --cores 8
+#   python scripts/lineage_confounding.py --config config.pseudomonas.yaml
+
+extends: config.pilot.yaml
+
+project:
+  workdir: work/pseudomonas
+
+data:
+  species: Pseudomonas aeruginosa
+  taxon_id: 287
+  antibiotic: meropenem
+  max_genomes: 500
+  min_per_class: 50
+  # Measured against the live API on 2026-12-22: 31,718 meropenem rows for
+  # taxon 287, covering 14,759 genomes with an unambiguous label
+  # (6,095 R / 8,664 S), 100 dropped for contradicting themselves.
+  phenotype_limit: 400000
+
+qc:
+  # Measured on a random 300 of the labelled genomes rather than assumed:
+  # median assembly 6.72 Mb, p95 7.20 Mb, p99 7.41 Mb, largest 7.57 Mb. The
+  # inherited 7.0 Mb ceiling would have rejected about a tenth of the species
+  # for being the size it actually is.
+  min_genome_length: 5500000
+  max_genome_length: 7600000
+  # Deliberately NOT relaxed, although it costs genomes here: the same sample
+  # has a median of 104 contigs and a p95 of 754, so a 500-contig cap rejects
+  # perhaps a twelfth of the collection.
+  #
+  # The reason to pay that is specific to this run. The mechanism under study
+  # is gene *disruption* — oprD losing function — and a fragmented assembly
+  # fakes exactly that signal: a gene split across a contig boundary looks
+  # truncated whether or not it is. Loosening the cap here would manufacture
+  # the phenotype's cause out of assembly quality. If anything this threshold
+  # is on the permissive side.
+  max_contigs: 500
+  min_n50: 20000
+
+annotate:
+  genus: Pseudomonas
+  threads: 2
+  amr:
+    amrfinder: true
+    rgi: false
+    organism: Pseudomonas_aeruginosa
+
+features:
+  types: [amr_gene, mutation_burden]
+  mutation_burden:
+    max_count: 4
+    groups:
+      # The regulatory and porin genes the prediction above says carry the
+      # signal. If AMRFinderPlus reports point substitutions in them, this
+      # turns them into per-gene counts; if it reports none, these features are
+      # empty and that emptiness is itself the finding.
+      porin_efflux: [oprD, mexR, nalC, nalD, ampD, ampR]
+      # `qrdr` is inherited from config.pilot.yaml and kept on purpose. QRDR
+      # substitutions are a fluoroquinolone mechanism and have no business
+      # predicting meropenem, so the group is a negative control: if it ranks
+      # near the top of the importance table, something is wrong — most likely
+      # that the model has found a plasmid or a lineage on which quinolone and
+      # carbapenem determinants simply travel together.
+
+population:
+  sketch_k: 21
+  sketch_size: 2000
+  linkage: average
+  sketch_workers: 5
+  # Inherited at 0.005 again, and again not yet justified for this species.
+  # P. aeruginosa is usually described as less diverse than E. coli, with two
+  # dominant lineages (PAO1-like and PA14-like), so the median pairwise Mash
+  # distance should come out *below* E. coli's 0.0245 and possibly below
+  # K. pneumoniae's 0.0119 — which would make 0.005 relatively permissive here
+  # and risk merging distinct lineages into one cluster, the opposite of the
+  # E. coli worry. Measure the distribution before reading any grouped number.
+  cluster_threshold: 0.005
+
+interpret:
+  top_n: 50
+
+  # Acquired carbapenemases only, and the list is short on purpose.
+  #
+  # Read this next to what happened on E. coli, where the same field was
+  # extended with the acrAB-tolC efflux system on correct biological reasoning
+  # and destroyed the baseline, because acrF turned out to be in 687 of 717
+  # genomes. Matching is case-insensitive *substring*, so a token is as
+  # dangerous as it is short and as wide as the families it prefixes.
+  #
+  # Three kinds of gene are therefore kept out, and each would have been a
+  # defensible addition:
+  #
+  #   * oprD, ampC/blaPAO, mexAB-oprM and their regulators. These are the
+  #     actual mechanism, and that is exactly why they cannot be on a
+  #     presence/absence list: they are present in every P. aeruginosa, and it
+  #     is their loss or their regulation that confers resistance. Including
+  #     them would make the rule fire for the whole species.
+  #   * A bare `blaOXA` token. P. aeruginosa carries blaOXA-50 intrinsically,
+  #     so the prefix would match the species, not a determinant — the same
+  #     shape of error as oqxAB in K. pneumoniae. Only OXA families that are
+  #     genuinely carbapenem-hydrolysing and acquired are named.
+  #   * Aminoglycoside and fluoroquinolone determinants, which travel on the
+  #     same plasmids and would make the rule look good for the wrong reason.
+  #
+  # This list should still be checked against measured carriage before its
+  # baseline is quoted. That check is now part of reporting a run, not an
+  # afterthought.
+  known_genes:
+    - blaVIM
+    - blaIMP
+    - blaNDM
+    - blaKPC
+    - blaGES
+    - blaSPM
+    - blaAIM
+    - blaFIM
+    - blaDIM
+    - blaBIC
+    - blaOXA-40
+    - blaOXA-24
+    - blaOXA-198

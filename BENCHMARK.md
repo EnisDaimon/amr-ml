@@ -174,12 +174,95 @@ two, which is an argument for a second species independent of anything the
 second species said. Full account in [`docs/ecoli.md`](docs/ecoli.md), report in
 [`docs/ecoli-report/`](docs/ecoli-report/report.md).
 
+## Third species: 654 *P. aeruginosa* genomes, and the limit of the method
+
+Two species established that grouping folds by lineage is *necessary*. The
+third was chosen to test whether it is *sufficient*, on a different family
+(not Enterobacterales), a different drug class (a carbapenem, not a
+fluoroquinolone) and a resistance architecture that is mostly chromosomal.
+
+`config.pseudomonas.yaml` carries a prediction written before the run: that the
+feature matrix would be weak, the model would fall back on lineage, and
+optimism would exceed the pilot's 0.074 with grouped AUROC around 0.65-0.75.
+It is kept verbatim. All of it was wrong.
+
+| Model | Random folds | Grouped folds | Optimism |
+|---|---|---|---|
+| Gradient boosting, meropenem | 0.9675 | 0.9361 | 0.0314 |
+| Logistic regression, meropenem | 0.9601 | 0.9342 | 0.0259 |
+
+Grouped folds share 0 clusters with their training sets in all five folds;
+random folds share 43-50. The population measurement, run before anything was
+fitted and with `cluster_threshold` left at 0.005 as in both earlier species:
+
+| | K. pneumoniae | E. coli | P. aeruginosa |
+|---|---|---|---|
+| Median pairwise Mash distance | 0.0119 | 0.0245 | 0.0104 |
+| Pairs below the clustering threshold | 4.68% | 2.64% | 1.71% |
+| Clusters | 206 | 277 | 204 |
+| Largest cluster | 107 | 77 | 39 |
+| Lineage alone, random folds | 0.9084 | 0.9070 | 0.8232 |
+| Lineage alone, grouped folds | 0.5000 | 0.5000 | 0.5000 |
+| Cramer's V, lineage vs phenotype | 0.850 | 0.948 | 0.791 |
+
+### The finding: a confounder grouped folds cannot see
+
+The strongest single feature in a model predicting **meropenem** resistance is
+`gyrA` T83I — a **fluoroquinolone** resistance mutation that cannot affect a
+carbapenem by any known mechanism. It outperforms the curated carbapenemase
+list on both precision and coverage:
+
+| Marker | Carriers | PPV | Resistance in non-carriers |
+|---|---|---|---|
+| `gyrA` T83I | 274 (41.9%) | 0.92 | 0.16 |
+| Any acquired carbapenemase | 171 (26.1%) | 0.89 | 0.33 |
+| `porin_efflux` burden >= 2 | 586 (89.6%) | 0.49 | 0.41 |
+
+Leave-one-cluster-out does not remove it, because it is not lineage-bound: its
+274 carriers are spread across 75 of the 204 clusters, and the largest carrier
+cluster holds 13% of them. It travels horizontally, so every grouped fold has
+carriers on both sides. Ablating all 24 fluoroquinolone features (logistic
+regression, no feature screen):
+
+| Arm | Features | Random | Grouped |
+|---|---|---|---|
+| Full matrix | 745 | 0.9607 | 0.9437 |
+| Minus fluoroquinolone | 721 | 0.9515 | 0.9397 |
+| Only fluoroquinolone | 24 | 0.9250 | 0.9159 |
+
+Removing them costs 0.004 grouped AUROC; those 24 alone recover 97% of the full
+model. The information is redundant because the same strains collect both drug
+classes under treatment pressure. This is co-resistance confounding, and
+phylogeny-aware CV does nothing about it.
+
+So the three runs say three different things, and all three are needed:
+lineage leakage is large in *K. pneumoniae* (0.074), absent in *E. coli*
+(0.002) because one causal feature dominates, and moderate in
+*P. aeruginosa* (0.031) where a second, undetectable confounder does most of
+the work. **A grouped AUROC is a floor on lineage leakage, not a certificate of
+mechanism.**
+
+Two configuration choices were vindicated: the contig ceiling stayed at 500
+(a fragmented assembly mimics `oprD` disruption) and bare `blaOXA` was excluded
+from `known_genes` (`blaOXA-50` is intrinsic to this species, and matching the
+prefix would have repeated the E. coli mistake). The `known_genes` baseline is
+sound here — highest single-entry carriage 10.1% — and reaches 0.7172 grouped
+against the full model's 0.9342; the gap is the chromosomal resistance a
+curated gene list cannot see. 483 genomes carry no acquired carbapenemase and
+161 of them are resistant.
+
+QC rejected 96 of 750 genomes, nearly three times E. coli's rate, and
+contamination (75) rather than fragmentation (52) was the larger filter -
+unpredicted, and a check that earned its place. Full account in
+[`docs/pseudomonas.md`](docs/pseudomonas.md), report in
+[`docs/pseudomonas-report/`](docs/pseudomonas-report/report.md).
+
 ## What has and has not been measured
 
 | | |
 |---|---|
-| **Measured** | the full pipeline on 120 simulated genomes, on 708 real *K. pneumoniae* genomes and on 717 real *E. coli* genomes — both CV schemes, both models, both baselines, every stage under Snakemake |
-| **Not measured** | pan-genome or k-mer features on real data; Bakta/Prokka; `unitig-counter`; a third species; an independently sampled second drug; scaling past ~1,000 genomes; a geographically held-out validation set |
+| **Measured** | the full pipeline on 120 simulated genomes and on three real species — 708 *K. pneumoniae*, 717 *E. coli*, 654 *P. aeruginosa* — both CV schemes, both models, both baselines, every stage under Snakemake; plus a co-resistance ablation on the third |
+| **Not measured** | pan-genome or k-mer features on real data; Bakta/Prokka; `unitig-counter`; a fourth species; an independently sampled second drug; scaling past ~1,000 genomes; a geographically held-out validation set; any CV scheme that defeats co-resistance confounding |
 
 Every number in the rest of this page comes from the **simulated** test
 profile. That is a deliberate choice rather than a shortcut: simulation is the

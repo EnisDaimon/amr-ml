@@ -1,0 +1,56 @@
+{
+    "escherichia_coli": {
+        "cluster_threshold": 0.005,
+        "clusters": 277,
+        "genomes": 717,
+        "genomes_in_singletons": 213,
+        "largest_cluster": 77,
+        "mash_distance": {
+            "fraction_below_threshold": 0.0264,
+            "median": 0.0245,
+            "p1": 0.0021,
+            "p25": 0.0175,
+            "p75": 0.032,
+            "p99": 0.0363
+        },
+        "pairs": 256686,
+        "singleton_clusters": 213,
+        "species": "Escherichia coli"
+    },
+    "klebsiella_pneumoniae": {
+        "cluster_threshold": 0.005,
+        "clusters": 206,
+        "genomes": 708,
+        "genomes_in_singletons": 135,
+        "largest_cluster": 107,
+        "mash_distance": {
+            "fraction_below_threshold": 0.0468,
+            "median": 0.0119,
+            "p1": 0.002,
+            "p25": 0.011,
+            "p75": 0.0128,
+            "p99": 0.0527
+        },
+        "pairs": 250278,
+        "singleton_clusters": 135,
+        "species": "Klebsiella pneumoniae"
+    },
+    "pseudomonas_aeruginosa": {
+        "cluster_threshold": 0.005,
+        "clusters": 204,
+        "genomes": 654,
+        "genomes_in_singletons": 128,
+        "largest_cluster": 39,
+        "mash_distance": {
+            "fraction_below_threshold": 0.0171,
+            "median": 0.0104,
+            "p1": 0.0029,
+            "p25": 0.0085,
+            "p75": 0.0136,
+            "p99": 0.021
+        },
+        "pairs": 213531,
+        "singleton_clusters": 128,
+        "species": "Pseudomonas aeruginosa"
+    }
+}

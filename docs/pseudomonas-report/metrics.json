@@ -1,0 +1,290 @@
+{
+ "antibiotic": "meropenem",
+ "dataset": {
+  "genomes": 654,
+  "features": 745,
+  "resistant": 314,
+  "susceptible": 340,
+  "resistance_rate": 0.4801,
+  "clusters": 204,
+  "largest_cluster": 39,
+  "singleton_clusters": 128,
+  "feature_density": 0.03411
+ },
+ "summary": [
+  {
+   "model": "gradient_boosting",
+   "scheme": "phylogeny_aware",
+   "auroc_mean": 0.9361,
+   "auroc_std": 0.0214,
+   "auprc_mean": 0.9169,
+   "auprc_std": 0.0393,
+   "accuracy_mean": 0.8668,
+   "accuracy_std": 0.0322,
+   "balanced_accuracy_mean": 0.8663,
+   "balanced_accuracy_std": 0.0313,
+   "f1_mean": 0.8607,
+   "f1_std": 0.0307,
+   "mcc_mean": 0.7351,
+   "mcc_std": 0.0636,
+   "sensitivity_mean": 0.8535,
+   "sensitivity_std": 0.0326,
+   "specificity_mean": 0.8792,
+   "specificity_std": 0.0573,
+   "very_major_error_mean": 0.1465,
+   "very_major_error_std": 0.0326,
+   "major_error_mean": 0.1208,
+   "major_error_std": 0.0573,
+   "folds": 5,
+   "inner_scheme": "phylogeny_aware",
+   "runtime_seconds": 427.86
+  },
+  {
+   "model": "logistic_regression",
+   "scheme": "phylogeny_aware",
+   "auroc_mean": 0.9342,
+   "auroc_std": 0.019,
+   "auprc_mean": 0.9233,
+   "auprc_std": 0.028,
+   "accuracy_mean": 0.8883,
+   "accuracy_std": 0.0247,
+   "balanced_accuracy_mean": 0.8872,
+   "balanced_accuracy_std": 0.0254,
+   "f1_mean": 0.88,
+   "f1_std": 0.0286,
+   "mcc_mean": 0.7777,
+   "mcc_std": 0.0484,
+   "sensitivity_mean": 0.8569,
+   "sensitivity_std": 0.0478,
+   "specificity_mean": 0.9176,
+   "specificity_std": 0.0152,
+   "very_major_error_mean": 0.1431,
+   "very_major_error_std": 0.0478,
+   "major_error_mean": 0.0824,
+   "major_error_std": 0.0152,
+   "folds": 5,
+   "inner_scheme": "phylogeny_aware",
+   "runtime_seconds": 2.04
+  },
+  {
+   "model": "gradient_boosting",
+   "scheme": "random",
+   "auroc_mean": 0.9675,
+   "auroc_std": 0.015,
+   "auprc_mean": 0.9632,
+   "auprc_std": 0.0145,
+   "accuracy_mean": 0.9052,
+   "accuracy_std": 0.0219,
+   "balanced_accuracy_mean": 0.9049,
+   "balanced_accuracy_std": 0.0223,
+   "f1_mean": 0.9007,
+   "f1_std": 0.0239,
+   "mcc_mean": 0.8105,
+   "mcc_std": 0.0442,
+   "sensitivity_mean": 0.8981,
+   "sensitivity_std": 0.0357,
+   "specificity_mean": 0.9118,
+   "specificity_std": 0.0186,
+   "very_major_error_mean": 0.1019,
+   "very_major_error_std": 0.0357,
+   "major_error_mean": 0.0882,
+   "major_error_std": 0.0186,
+   "folds": 5,
+   "inner_scheme": "random",
+   "runtime_seconds": 427.82
+  },
+  {
+   "model": "logistic_regression",
+   "scheme": "random",
+   "auroc_mean": 0.9601,
+   "auroc_std": 0.0202,
+   "auprc_mean": 0.9525,
+   "auprc_std": 0.0229,
+   "accuracy_mean": 0.9067,
+   "accuracy_std": 0.0314,
+   "balanced_accuracy_mean": 0.9066,
+   "balanced_accuracy_std": 0.0324,
+   "f1_mean": 0.9021,
+   "f1_std": 0.0361,
+   "mcc_mean": 0.814,
+   "mcc_std": 0.0625,
+   "sensitivity_mean": 0.9045,
+   "sensitivity_std": 0.0577,
+   "specificity_mean": 0.9088,
+   "specificity_std": 0.011,
+   "very_major_error_mean": 0.0955,
+   "very_major_error_std": 0.0577,
+   "major_error_mean": 0.0912,
+   "major_error_std": 0.011,
+   "folds": 5,
+   "inner_scheme": "random",
+   "runtime_seconds": 2.04
+  }
+ ],
+ "optimism": [
+  {
+   "model": "gradient_boosting",
+   "random": 0.9675,
+   "phylogeny_aware": 0.9361,
+   "optimism": 0.0314
+  },
+  {
+   "model": "logistic_regression",
+   "random": 0.9601,
+   "phylogeny_aware": 0.9342,
+   "optimism": 0.0259
+  }
+ ],
+ "concordance": {
+  "top_n": 50,
+  "known_mechanism_features": 1,
+  "known_mechanism_fraction": 0.02,
+  "recovered_genes": [],
+  "unexplained_top_features": [
+   "amr_gene:gyrA_T83I",
+   "amr_gene:qnrVC1",
+   "mut_burden:gyrA>=1",
+   "mut_burden:porin_efflux>=2",
+   "amr_gene:merB",
+   "mut_burden:gyrB>=1",
+   "amr_gene:fosZ",
+   "amr_gene:aadA1",
+   "amr_gene:blaOXA-396",
+   "mut_burden:porin_efflux>=4"
+  ],
+  "model": "gradient_boosting",
+  "params": {
+   "clf__learning_rate": 0.05,
+   "clf__max_iter": 200,
+   "clf__max_leaf_nodes": 15,
+   "clf__min_samples_leaf": 10
+  }
+ },
+ "environment": {
+  "generated_utc": "2026-12-22T23:04:22+00:00",
+  "git_revision": "94bb48e",
+  "python": "3.13.9",
+  "platform": "macOS-27.3-arm64-arm-64bit-Mach-O",
+  "version_numpy": "2.5.5",
+  "version_pandas": "3.1.2",
+  "version_sklearn": "1.10.0",
+  "version_scipy": "1.18.1",
+  "version_matplotlib": "3.11.2"
+ },
+ "config": {
+  "project": {
+   "name": "amr-ml",
+   "seed": 42,
+   "workdir": "work/pseudomonas"
+  },
+  "data": {
+   "source": "bvbrc",
+   "species": "Pseudomonas aeruginosa",
+   "taxon_id": 287,
+   "antibiotic": "meropenem",
+   "max_genomes": 500,
+   "min_per_class": 50,
+   "phenotype_limit": 400000
+  },
+  "qc": {
+   "max_contigs": 500,
+   "min_n50": 20000,
+   "min_genome_length": 5500000,
+   "max_genome_length": 7600000,
+   "min_completeness": 95.0,
+   "max_contamination": 5.0
+  },
+  "annotate": {
+   "tool": "bakta",
+   "genus": "Pseudomonas",
+   "threads": 2,
+   "amr": {
+    "amrfinder": true,
+    "rgi": false,
+    "organism": "Pseudomonas_aeruginosa"
+   }
+  },
+  "features": {
+   "types": [
+    "amr_gene",
+    "mutation_burden"
+   ],
+   "mutation_burden": {
+    "max_count": 4,
+    "groups": {
+     "qrdr": [
+      "gyrA",
+      "parC",
+      "parE"
+     ],
+     "porin_efflux": [
+      "oprD",
+      "mexR",
+      "nalC",
+      "nalD",
+      "ampD",
+      "ampR"
+     ]
+    }
+   },
+   "pangenome": {
+    "tool": "panaroo",
+    "min_frequency": 0.01,
+    "core_threshold": 0.99
+   },
+   "kmer": {
+    "k": 31,
+    "tool": "unitig-counter",
+    "min_frequency": 0.05,
+    "max_frequency": 0.95,
+    "max_features": 200000
+   }
+  },
+  "population": {
+   "sketch_k": 21,
+   "sketch_size": 2000,
+   "linkage": "average",
+   "cluster_threshold": 0.005,
+   "sketch_workers": 5
+  },
+  "model": {
+   "targets": [
+    "logistic_regression",
+    "gradient_boosting"
+   ],
+   "class_weight": "balanced",
+   "select_k": 5000,
+   "grid_scale": "default",
+   "cv": {
+    "outer_folds": 5,
+    "inner_folds": 3,
+    "schemes": [
+     "random",
+     "phylogeny_aware"
+    ]
+   }
+  },
+  "interpret": {
+   "top_n": 50,
+   "shap_max_samples": 500,
+   "known_genes": [
+    "blaVIM",
+    "blaIMP",
+    "blaNDM",
+    "blaKPC",
+    "blaGES",
+    "blaSPM",
+    "blaAIM",
+    "blaFIM",
+    "blaDIM",
+    "blaBIC",
+    "blaOXA-40",
+    "blaOXA-24",
+    "blaOXA-198"
+   ]
+  },
+  "report": {
+   "outdir": "results"
+  }
+ }
+}

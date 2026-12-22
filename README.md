@@ -34,12 +34,14 @@ This pipeline reports both numbers, side by side, for every model:
 The difference between them is the headline output.
 
 > **Status.** The pipeline is complete and runs end to end on both simulated and
-> real data, and all 157 tests pass. The worked example shown below comes from the
+> real data, and all 164 tests pass. The worked example shown below comes from the
 > **simulated** test profile, which is the only setting where the true causal
 > features are known and the claims can therefore be checked. The real 708-genome
 > runs — ciprofloxacin and levofloxacin — are in [`docs/pilot.md`](docs/pilot.md),
-> and a second species, 717 *E. coli* genomes, in
-> [`docs/ecoli.md`](docs/ecoli.md); they used curated AMR determinants and their
+> a second species, 717 *E. coli* genomes, in [`docs/ecoli.md`](docs/ecoli.md),
+> and a third, 654 *P. aeruginosa* genomes against meropenem, in
+> [`docs/pseudomonas.md`](docs/pseudomonas.md) — the run that found a confounder
+> phylogeny-aware CV cannot detect. They used curated AMR determinants and their
 > per-gene mutation burden only, since Panaroo and `unitig-counter` have no
 > osx-arm64 build. `BENCHMARK.md` records what has and has not been measured.
 
@@ -137,7 +139,7 @@ QC is a Snakemake checkpoint and where the labels are allowed to enter.
 06_report/       figures and the versioned report
 src/amrml/       the library the stage scripts are thin wrappers around
 workflow/        Snakemake rules, profiles, conda environments
-tests/           157 tests, including an end-to-end run
+tests/           164 tests, including an end-to-end run
 config.yaml      every pipeline parameter
 config.test.yaml the test profile, as an `extends:` overlay
 ```
@@ -240,7 +242,7 @@ pytest -m "not slow"
 pytest
 ```
 
-157 tests. The ones that matter most:
+164 tests. The ones that matter most:
 
 - **`test_cv.py`** — grouped folds share no cluster; random folds demonstrably
   do; every genome is tested exactly once; single-class folds are dropped.
@@ -269,11 +271,18 @@ executes the test profile, and uploads the resulting report as an artifact.
 
 ## Limitations
 
-- **Real runs so far are one species and one drug class.** 708
-  *K. pneumoniae* genomes, ciprofloxacin and levofloxacin, curated AMR
-  determinants only — no pan-genome or k-mer features, since Panaroo and
+- **Real runs cover three species and two drug classes.** 708
+  *K. pneumoniae* (ciprofloxacin, levofloxacin), 717 *E. coli*
+  (ciprofloxacin) and 654 *P. aeruginosa* (meropenem) — curated AMR
+  determinants only, no pan-genome or k-mer features, since Panaroo and
   `unitig-counter` have no osx-arm64 build, and no geographically held-out
   validation set. The worked example in this README is still simulated data.
+- **Phylogeny-aware CV is necessary but not sufficient.** The
+  *P. aeruginosa* run scores 0.936 under leave-one-cluster-out while leaning on
+  a fluoroquinolone mutation to predict a carbapenem: a non-causal marker that
+  spreads horizontally across lineages and therefore survives grouping intact.
+  Nothing in this pipeline detects that automatically — reading the feature
+  table is not optional. See [`docs/pseudomonas.md`](docs/pseudomonas.md).
 - **Lineage clustering is all-pairs**, which gets uncomfortable past a few
   thousand genomes. `mash dist` or PopPUNK output can be supplied with
   `--distances`; the clustering threshold is a blunt instrument either way.

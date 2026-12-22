@@ -1,0 +1,178 @@
+{
+  "genomes": 654,
+  "resistant": 314,
+  "resistance_rate": 0.4801,
+  "known_genes": {
+    "blaVIM": {
+      "carriers": 66,
+      "carrier_fraction": 0.1009,
+      "resistant_carriers": 60,
+      "ppv": 0.9091,
+      "non_carriers": 588,
+      "resistance_rate_in_non_carriers": 0.432,
+      "in_matrix": true
+    },
+    "blaIMP": {
+      "carriers": 31,
+      "carrier_fraction": 0.0474,
+      "resistant_carriers": 28,
+      "ppv": 0.9032,
+      "non_carriers": 623,
+      "resistance_rate_in_non_carriers": 0.4591,
+      "in_matrix": true
+    },
+    "blaNDM": {
+      "carriers": 16,
+      "carrier_fraction": 0.0245,
+      "resistant_carriers": 16,
+      "ppv": 1.0,
+      "non_carriers": 638,
+      "resistance_rate_in_non_carriers": 0.4671,
+      "in_matrix": true
+    },
+    "blaKPC": {
+      "carriers": 40,
+      "carrier_fraction": 0.0612,
+      "resistant_carriers": 34,
+      "ppv": 0.85,
+      "non_carriers": 614,
+      "resistance_rate_in_non_carriers": 0.456,
+      "in_matrix": true
+    },
+    "blaGES": {
+      "carriers": 21,
+      "carrier_fraction": 0.0321,
+      "resistant_carriers": 20,
+      "ppv": 0.9524,
+      "non_carriers": 633,
+      "resistance_rate_in_non_carriers": 0.4645,
+      "in_matrix": true
+    },
+    "blaSPM": {
+      "carriers": 2,
+      "carrier_fraction": 0.0031,
+      "resistant_carriers": 2,
+      "ppv": 1.0,
+      "non_carriers": 652,
+      "resistance_rate_in_non_carriers": 0.4785,
+      "in_matrix": true
+    },
+    "blaAIM": {
+      "carriers": 0,
+      "carrier_fraction": 0.0,
+      "resistant_carriers": 0,
+      "ppv": null,
+      "non_carriers": 654,
+      "resistance_rate_in_non_carriers": 0.4801,
+      "in_matrix": false
+    },
+    "blaFIM": {
+      "carriers": 1,
+      "carrier_fraction": 0.0015,
+      "resistant_carriers": 0,
+      "ppv": 0.0,
+      "non_carriers": 653,
+      "resistance_rate_in_non_carriers": 0.4809,
+      "in_matrix": true
+    },
+    "blaDIM": {
+      "carriers": 2,
+      "carrier_fraction": 0.0031,
+      "resistant_carriers": 2,
+      "ppv": 1.0,
+      "non_carriers": 652,
+      "resistance_rate_in_non_carriers": 0.4785,
+      "in_matrix": true
+    },
+    "blaBIC": {
+      "carriers": 0,
+      "carrier_fraction": 0.0,
+      "resistant_carriers": 0,
+      "ppv": null,
+      "non_carriers": 654,
+      "resistance_rate_in_non_carriers": 0.4801,
+      "in_matrix": false
+    },
+    "blaOXA-40": {
+      "carriers": 0,
+      "carrier_fraction": 0.0,
+      "resistant_carriers": 0,
+      "ppv": null,
+      "non_carriers": 654,
+      "resistance_rate_in_non_carriers": 0.4801,
+      "in_matrix": false
+    },
+    "blaOXA-24": {
+      "carriers": 3,
+      "carrier_fraction": 0.0046,
+      "resistant_carriers": 2,
+      "ppv": 0.6667,
+      "non_carriers": 651,
+      "resistance_rate_in_non_carriers": 0.4793,
+      "in_matrix": true
+    },
+    "blaOXA-198": {
+      "carriers": 0,
+      "carrier_fraction": 0.0,
+      "resistant_carriers": 0,
+      "ppv": null,
+      "non_carriers": 654,
+      "resistance_rate_in_non_carriers": 0.4801,
+      "in_matrix": false
+    }
+  },
+  "any_known_carbapenemase": {
+    "carriers": 171,
+    "carrier_fraction": 0.2615,
+    "resistant_carriers": 153,
+    "ppv": 0.8947,
+    "non_carriers": 483,
+    "resistance_rate_in_non_carriers": 0.3333
+  },
+  "gyrA_T83I": {
+    "carriers": 274,
+    "carrier_fraction": 0.419,
+    "resistant_carriers": 252,
+    "ppv": 0.9197,
+    "non_carriers": 380,
+    "resistance_rate_in_non_carriers": 0.1632,
+    "clusters_with_carriers": 75,
+    "clusters_total": 204,
+    "largest_carrier_cluster": 35,
+    "largest_carrier_cluster_share": 0.1277
+  },
+  "porin_efflux_ge2": {
+    "carriers": 586,
+    "carrier_fraction": 0.896,
+    "resistant_carriers": 286,
+    "ppv": 0.4881,
+    "non_carriers": 68,
+    "resistance_rate_in_non_carriers": 0.4118
+  },
+  "porin_efflux_ge4": {
+    "carriers": 110,
+    "carrier_fraction": 0.1682,
+    "resistant_carriers": 64,
+    "ppv": 0.5818,
+    "non_carriers": 544,
+    "resistance_rate_in_non_carriers": 0.4596
+  },
+  "mechanism_overlap": {
+    "carbapenemase_only": {
+      "genomes": 34,
+      "resistance_rate": 0.7353
+    },
+    "gyrA_only": {
+      "genomes": 137,
+      "resistance_rate": 0.9051
+    },
+    "both": {
+      "genomes": 137,
+      "resistance_rate": 0.9343
+    },
+    "neither": {
+      "genomes": 346,
+      "resistance_rate": 0.1069
+    }
+  }
+}

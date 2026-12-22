@@ -1,0 +1,16 @@
+{
+  "association": {
+    "chi2": 409.28232617941586,
+    "p_value": 4.990525145371211e-16,
+    "dof": 203,
+    "cramers_v": 0.791084037509781,
+    "n": 654
+  },
+  "auroc": {
+    "phylogeny_aware": 0.5,
+    "random": 0.8232
+  },
+  "lineage_only_optimism": 0.32320000000000004,
+  "genomes": 654,
+  "lineages": 204
+}

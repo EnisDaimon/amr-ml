@@ -1,8 +1,9 @@
 """The numbers in the docs must match the committed reports.
 
-Every figure in `README.md`, `BENCHMARK.md`, `docs/pilot.md` and
-`docs/ecoli.md` is a copy of something in `docs/example-report/`,
-`docs/pilot-report/`, `docs/levo-report/` or `docs/ecoli-report/`. Copies go
+Every figure in `README.md`, `BENCHMARK.md`, `docs/pilot.md`,
+`docs/ecoli.md` and `docs/pseudomonas.md` is a copy of something in
+`docs/example-report/`, `docs/pilot-report/`, `docs/levo-report/`,
+`docs/ecoli-report/` or `docs/pseudomonas-report/`. Copies go
 stale: a re-run changes an AUROC by a hundredth and the prose keeps the old one,
 which is the kind of error that survives review because every number still looks
 plausible. This test re-derives each claim from the artefact and fails when the
@@ -170,12 +171,21 @@ def _expected() -> list[tuple[str, str, int, float]]:
 
 
 def _population(species: str) -> dict:
-    payload = json.loads(
-        (ROOT / "docs" / "ecoli-figures" / "mash_distances.summary.json").read_text(
-            encoding="utf-8"
-        )
-    )
-    return payload[species]
+    """The measured Mash distribution for one species.
+
+    Each run's summary carries every species measured up to that point, so the
+    newest file is the complete one; older copies are kept because the earlier
+    write-ups cite them. Searching newest-first means a species added later is
+    found without the earlier files needing to be rewritten.
+    """
+    for figures in ("pseudomonas-figures", "ecoli-figures"):
+        path = ROOT / "docs" / figures / "mash_distances.summary.json"
+        if not path.exists():
+            continue
+        payload = json.loads(path.read_text(encoding="utf-8"))
+        if species in payload:
+            return payload[species]
+    raise AssertionError(f"no measured population summary for {species!r}")
 
 
 def test_the_lineage_only_baselines_are_quoted_from_the_runs() -> None:
@@ -328,4 +338,189 @@ def test_the_stated_test_count_is_the_real_one() -> None:
     stated = set(re.findall(r"(\d+) tests", readme))
     assert stated == {str(total)}, (
         f"README states {sorted(stated)} tests; the suite collects {total}"
+    )
+
+
+def _carriage() -> dict:
+    return json.loads(
+        (ROOT / "docs" / "pseudomonas-figures" / "marker_carriage.meropenem.json").read_text(
+            encoding="utf-8"
+        )
+    )
+
+
+def test_the_pseudomonas_headline_matches_the_report() -> None:
+    """The third species' optimism figures, in both places they are quoted.
+
+    These are the numbers that falsified the prediction recorded in
+    `config.pseudomonas.yaml`, so the write-up is built around their exact
+    values rather than their direction.
+    """
+    meropenem = _summary("pseudomonas-report")
+    for label, model in (
+        ("Gradient boosting", "gradient_boosting"),
+        ("Logistic regression", "logistic_regression"),
+    ):
+        random = float(meropenem.loc[f"{model}|random", "auroc_mean"])
+        grouped = float(meropenem.loc[f"{model}|phylogeny_aware", "auroc_mean"])
+        # BENCHMARK.md carries a headline table per run and _cells takes the
+        # first match, so the third species' rows name their drug; in
+        # docs/pseudomonas.md there is only one such table.
+        for document, row in (
+            ("BENCHMARK.md", f"{label}, meropenem"),
+            ("docs/pseudomonas.md", label),
+        ):
+            cells = _cells(document, row)
+            assert abs(_number(cells[1]) - random) <= TOLERANCE, f"{document}: {row} random"
+            assert abs(_number(cells[2]) - grouped) <= TOLERANCE, f"{document}: {row} grouped"
+            assert abs(_number(cells[3]) - (random - grouped)) <= TOLERANCE, (
+                f"{document}: {row} optimism does not equal the difference of its own two cells"
+            )
+
+
+def test_the_three_species_comparison_quotes_all_three_lineage_baselines() -> None:
+    """The cross-species table is the project's summary claim in one row.
+
+    P. aeruginosa's lineage-only score being the *lowest* of the three is what
+    the 'healthiest grouping' paragraph rests on, so the third column is checked
+    alongside the two the earlier test already covers.
+    """
+    scores = {}
+    for key, figures, name in (
+        ("pilot", "pilot-figures", "lineage_only.ciprofloxacin.json"),
+        ("coli", "ecoli-figures", "lineage_only.ciprofloxacin.json"),
+        ("pseudomonas", "pseudomonas-figures", "lineage_only.meropenem.json"),
+    ):
+        scores[key] = json.loads(
+            (ROOT / "docs" / figures / name).read_text(encoding="utf-8")
+        )
+
+    cells = _cells("docs/pseudomonas.md", "Lineage identity alone, random folds")
+    for index, key in ((1, "pilot"), (2, "coli"), (3, "pseudomonas")):
+        assert abs(_number(cells[index]) - scores[key]["auroc"]["random"]) <= TOLERANCE, (
+            f"docs/pseudomonas.md: column {index} of the lineage-only row is stale"
+        )
+
+    grouped = _cells("docs/pseudomonas.md", "Lineage identity alone, grouped folds")
+    for index, key in ((1, "pilot"), (2, "coli"), (3, "pseudomonas")):
+        assert abs(_number(grouped[index]) - scores[key]["auroc"]["phylogeny_aware"]) <= TOLERANCE
+
+    cramers = _cells("docs/pseudomonas.md", "Cramér's V, lineage vs phenotype")
+    for index, key in ((1, "pilot"), (2, "coli"), (3, "pseudomonas")):
+        assert abs(_number(cramers[index]) - scores[key]["association"]["cramers_v"]) <= 0.0006
+
+
+def test_the_pseudomonas_population_claims_match_the_measurement() -> None:
+    """`cluster_threshold` stayed at 0.005 for a species tighter than both others.
+
+    The argument for not retuning it is the measured spread, so the quoted
+    quartiles and the threshold fraction are checked rather than trusted.
+    """
+    pseudo = _population("pseudomonas_aeruginosa")
+    cells = _cells("docs/pseudomonas.md", "Median pairwise Mash distance")
+    assert abs(_number(cells[3]) - pseudo["mash_distance"]["median"]) <= TOLERANCE
+
+    below = _cells("docs/pseudomonas.md", "Pairs below the 0.005 threshold")
+    assert abs(_number(below[3]) / 100 - pseudo["mash_distance"]["fraction_below_threshold"]) <= 1e-4
+
+    text = (ROOT / "docs" / "pseudomonas.md").read_text(encoding="utf-8")
+    for field in ("clusters", "singleton_clusters", "largest_cluster"):
+        assert str(pseudo[field]) in text, (
+            f"docs/pseudomonas.md does not state the measured {field}"
+        )
+
+
+def test_the_coresistance_ablation_is_quoted_from_the_run() -> None:
+    """The ablation is the only evidence for the project's sharpest claim.
+
+    'Phylogeny-aware CV is necessary but not sufficient' rests entirely on the
+    `only_fluoroquinolone` arm scoring 0.9159 under grouped folds. If a re-run
+    moves it, every conclusion drawn from it has to move too.
+    """
+    payload = json.loads(
+        (ROOT / "docs" / "pseudomonas-figures" / "ablation_fluoroquinolone.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    auroc = payload["auroc"]
+    rows = (
+        ("Full matrix", "full"),
+        ("Minus fluoroquinolone", "minus_fluoroquinolone"),
+        ("Only fluoroquinolone", "only_fluoroquinolone"),
+    )
+    for document in ("BENCHMARK.md", "docs/pseudomonas.md"):
+        for label, arm in rows:
+            cells = _cells(document, label)
+            assert abs(_number(cells[2]) - auroc[f"{arm}|random"]) <= TOLERANCE, (
+                f"{document}: {label} random arm is stale"
+            )
+            assert abs(_number(cells[3]) - auroc[f"{arm}|phylogeny_aware"]) <= TOLERANCE, (
+                f"{document}: {label} grouped arm is stale"
+            )
+
+    # The count of ablated features is quoted as prose in both documents.
+    ablated = len(payload["ablated_features"])
+    for document in ("BENCHMARK.md", "docs/pseudomonas.md"):
+        text = (ROOT / document).read_text(encoding="utf-8")
+        assert f"{ablated} fluoroquinolone features" in text, (
+            f"{document} does not state how many features the ablation removed"
+        )
+
+
+def test_the_marker_table_matches_the_measured_carriage() -> None:
+    """A gene list quoted without its carriage rate is how the E. coli run broke.
+
+    That baseline was reported with `acrF` present in 96% of genomes. Measuring
+    carriage before quoting is now part of reporting a run, so the measurement
+    is committed and the table is bound to it.
+    """
+    carriage = _carriage()
+    rows = (
+        ("`gyrA` T83I", "gyrA_T83I"),
+        ("Any acquired carbapenemase", "any_known_carbapenemase"),
+    )
+    for document in ("BENCHMARK.md", "docs/pseudomonas.md"):
+        for label, key in rows:
+            cells = _cells(document, label)
+            measured = carriage[key]
+            assert str(measured["carriers"]) in cells[1], (
+                f"{document}: {label} carrier count is stale"
+            )
+            assert abs(_number(cells[2]) - measured["ppv"]) <= 0.005, (
+                f"{document}: {label} PPV is stale"
+            )
+            assert (
+                abs(_number(cells[3]) - measured["resistance_rate_in_non_carriers"]) <= 0.005
+            ), f"{document}: {label} non-carrier resistance rate is stale"
+
+    # The horizontal-spread argument is the reason grouped folds miss this
+    # marker, so the cluster counts behind it are checked as prose.
+    gyra = carriage["gyrA_T83I"]
+    text = (ROOT / "docs" / "pseudomonas.md").read_text(encoding="utf-8")
+    assert f"{gyra['clusters_with_carriers']} of the {gyra['clusters_total']} clusters" in text, (
+        "docs/pseudomonas.md does not state how far the marker spreads across lineages"
+    )
+
+
+def test_the_pseudomonas_dataset_line_counts_the_features_the_models_saw() -> None:
+    summary = pd.read_csv(ROOT / "docs" / "pseudomonas-report" / "feature_summary.tsv", sep="\t")
+    combined = int(summary.loc[summary["kind"] == "combined", "features"].iloc[0])
+    text = (ROOT / "docs" / "pseudomonas.md").read_text(encoding="utf-8")
+    assert f"{combined} (708 gene calls" in text, (
+        f"docs/pseudomonas.md does not state the {combined}-feature matrix the models were given"
+    )
+
+
+def test_the_prediction_the_third_run_falsified_is_still_in_the_config() -> None:
+    """The failed prediction is evidence and must not be quietly edited out.
+
+    `config.pseudomonas.yaml` recorded, before the run, that optimism would
+    exceed the pilot's 0.074 and grouped AUROC would land near 0.65-0.75. Both
+    were wrong. Keeping the text is what makes the write-up's account of the
+    error checkable rather than a claim about what was once believed.
+    """
+    config = (ROOT / "config.pseudomonas.yaml").read_text(encoding="utf-8")
+    assert "0.074" in config, "the pre-registered optimism prediction is gone from the config"
+    assert "0.65" in config and "0.75" in config, (
+        "the pre-registered AUROC range is gone from the config"
     )
