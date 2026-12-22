@@ -1,8 +1,8 @@
 """The numbers in the docs must match the committed reports.
 
-Every figure in `README.md`, `BENCHMARK.md` and `docs/pilot.md` is a copy of
-something in
-`docs/example-report/`, `docs/pilot-report/` or `docs/levo-report/`. Copies go
+Every figure in `README.md`, `BENCHMARK.md`, `docs/pilot.md` and
+`docs/ecoli.md` is a copy of something in `docs/example-report/`,
+`docs/pilot-report/`, `docs/levo-report/` or `docs/ecoli-report/`. Copies go
 stale: a re-run changes an AUROC by a hundredth and the prose keeps the old one,
 which is the kind of error that survives review because every number still looks
 plausible. This test re-derives each claim from the artefact and fails when the
@@ -143,7 +143,98 @@ def _expected() -> list[tuple[str, str, int, float]]:
         ("README.md", "`known_genes` baseline", 2,
          sim_base.loc[("known_genes", "phylogeny_aware"), "auroc"]),
     ]
+
+    # BENCHMARK.md and docs/ecoli.md — the second species. The row labels carry
+    # the species because BENCHMARK.md already has "Gradient boosting" rows for
+    # K. pneumoniae and for the simulation, and _cells returns the first match.
+    coli = _summary("ecoli-report")
+    for label, model in (("Gradient boosting, E. coli", "gradient_boosting"),
+                         ("Logistic regression, E. coli", "logistic_regression")):
+        random = coli.loc[f"{model}|random"]
+        grouped = coli.loc[f"{model}|phylogeny_aware"]
+        cases += [
+            ("BENCHMARK.md", label, 1, random["auroc_mean"]),
+            ("BENCHMARK.md", label, 2, grouped["auroc_mean"]),
+            ("BENCHMARK.md", label, 3, random["auroc_mean"] - grouped["auroc_mean"]),
+        ]
+    for label, model in (("Gradient boosting", "gradient_boosting"),
+                         ("Logistic regression", "logistic_regression")):
+        random = coli.loc[f"{model}|random"]
+        grouped = coli.loc[f"{model}|phylogeny_aware"]
+        cases += [
+            ("docs/ecoli.md", label, 1, random["auroc_mean"]),
+            ("docs/ecoli.md", label, 2, grouped["auroc_mean"]),
+            ("docs/ecoli.md", label, 3, random["auroc_mean"] - grouped["auroc_mean"]),
+        ]
     return cases
+
+
+def _population(species: str) -> dict:
+    payload = json.loads(
+        (ROOT / "docs" / "ecoli-figures" / "mash_distances.summary.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    return payload[species]
+
+
+def test_the_lineage_only_baselines_are_quoted_from_the_runs() -> None:
+    """The two species' lineage-only scores, which carry the sharpened claim.
+
+    These two numbers being equal to three decimals is the whole reason the
+    E. coli section reads the way it does: the leak path is as wide in both
+    collections, so the vanishing optimism gap cannot be explained by one
+    collection being cleaner. If a re-run moves either of them, the prose has to
+    change too.
+    """
+    coli = json.loads(
+        (ROOT / "docs" / "ecoli-figures" / "lineage_only.ciprofloxacin.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    pilot = json.loads(
+        (ROOT / "docs" / "pilot-figures" / "lineage_only.ciprofloxacin.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    for document in ("BENCHMARK.md", "docs/ecoli.md"):
+        # "…, random folds" rather than "…, random": BENCHMARK.md's
+        # levofloxacin table already has the shorter label, and _cells takes the
+        # first match, so the two species' row would read the two drugs' row.
+        cells = _cells(document, "Lineage identity alone, random folds")
+        assert abs(_number(cells[1]) - pilot["auroc"]["random"]) <= TOLERANCE, (
+            f"{document}: K. pneumoniae lineage-only score is stale"
+        )
+        assert abs(_number(cells[2]) - coli["auroc"]["random"]) <= TOLERANCE, (
+            f"{document}: E. coli lineage-only score is stale"
+        )
+
+
+def test_the_population_structure_claims_match_the_measurement() -> None:
+    """E. coli being twice as diverse at the median is load-bearing prose.
+
+    It is the stated reason for leaving `population.cluster_threshold` at 0.005
+    rather than retuning it for the species, so it is checked against the
+    measured distribution rather than trusted.
+    """
+    coli, pilot = _population("escherichia_coli"), _population("klebsiella_pneumoniae")
+    cells = _cells("docs/ecoli.md", "Median pairwise Mash distance")
+    assert abs(_number(cells[1]) - pilot["mash_distance"]["median"]) <= TOLERANCE
+    assert abs(_number(cells[2]) - coli["mash_distance"]["median"]) <= TOLERANCE
+
+    text = (ROOT / "docs" / "ecoli.md").read_text(encoding="utf-8")
+    assert f"{coli['clusters']}" in text and f"{coli['singleton_clusters']}" in text, (
+        "docs/ecoli.md does not state the cluster and singleton counts it argues from"
+    )
+
+
+def test_the_ecoli_dataset_line_counts_the_features_the_models_saw() -> None:
+    summary = pd.read_csv(ROOT / "docs" / "ecoli-report" / "feature_summary.tsv", sep="\t")
+    combined = int(summary.loc[summary["kind"] == "combined", "features"].iloc[0])
+    text = (ROOT / "docs" / "ecoli.md").read_text(encoding="utf-8")
+    assert f"{combined} features" in text, (
+        f"docs/ecoli.md does not state the {combined}-feature matrix the models were given"
+    )
 
 
 @pytest.mark.parametrize("document,label,index,expected", _expected())

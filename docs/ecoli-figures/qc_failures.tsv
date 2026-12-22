@@ -1,0 +1,6 @@
+reason	genomes
+contigs>500	16
+contamination>5.0	14
+length<4200000	5
+completeness<95.0	4
+n50<20000	4

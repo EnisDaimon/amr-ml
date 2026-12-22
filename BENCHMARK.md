@@ -109,12 +109,77 @@ assemblies on 5 workers, 708 AMRFinderPlus runs in 5h 46m on 8 cores
 11 min. Apple silicon, 16 GB.
 
 
+## Second species: 717 *E. coli* genomes
+
+Everything above is one species. The claim that random CV is optimistic because
+its folds leak lineages is a claim about population structure, not about
+*K. pneumoniae*, so it was worth nothing until it was tried elsewhere.
+Ciprofloxacin again, same pipeline, same two CV schemes, nothing in the method
+changed:
+
+| Model | Random | Phylogeny-aware | Optimism |
+|---|---|---|---|
+| Gradient boosting, E. coli | 0.9949 | 0.9930 | 0.0019 |
+| Logistic regression, E. coli | 0.9938 | 0.9910 | 0.0028 |
+
+Against 0.074 and 0.055 on *K. pneumoniae*. The expectation was that the gap
+would **widen** — E. coli's phylogroups are deeper splits and the dominant
+fluoroquinolone-resistant clone ST131 sits inside B2 — and instead it nearly
+disappeared. The prediction was wrong, and how it was wrong is the finding.
+
+It is not that this collection is less confounded. It is confounded to three
+decimal places as hard:
+
+| | *K. pneumoniae* | *E. coli* |
+|---|---|---|
+| Lineage identity alone, random folds | 0.9084 | 0.9070 |
+| Lineage identity alone, grouped folds | 0.5000 | 0.5000 |
+| Median pairwise Mash distance | 0.0119 | 0.0245 |
+| Clusters / singletons | 206 / 135 | 277 / 213 |
+
+0.907 against 0.908: the leak path is exactly as wide. The clusters say it
+plainly — the 77-genome cluster is 94.8% resistant, the 60-genome cluster is 0%.
+
+The model could have scored 0.907 by memorising lineage and did not, because it
+had something better. Two features carry the signal and 613 carry
+floating-point noise; `gyrA` S83L alone, as a one-feature rule, gets 94.3%
+accuracy, and of the 322 genomes without it exactly **one** is resistant. A
+directly measured, near-deterministic causal feature transfers across lineages,
+so fold construction stops mattering.
+
+Which sharpens the claim rather than softening it. The *opportunity* to cheat is
+a property of the collection and is identical in both species; whether a model
+*takes* it depends on whether a strong causal feature is in the matrix, and you
+cannot know which case you are in beforehand. The lineage-only baseline says
+whether the leak path is open; the optimism gap says whether this model walked
+down it. Neither number substitutes for the other.
+
+**What this run got wrong.** Its `known_genes` baseline is void, and the
+configuration voided it: `interpret.known_genes` was extended with the
+`acrAB-tolC` efflux system, and `acrF` turns out to be present in 687 of 717
+genomes. "Predict resistant if any known determinant is present" then predicts
+resistant for almost everyone — AUROC 0.5, specificity ~0. The number is in
+[`docs/ecoli-report/baselines.tsv`](docs/ecoli-report/baselines.tsv) and should
+not be quoted.
+
+**Cost.** 2h 18m on 8 cores, 723 steps, no failures; annotation about an hour
+against the pilot's 5h 46m. Nested CV 334 s for gradient boosting against
+**2.19 s** for logistic regression, which again lands within 0.002 of it.
+
+Two bugs surfaced here that one species had hidden: a phenotype query silently
+truncated at 200,000 rows, which E. coli exceeds by 39,000, and StxTyper
+dying on a space in the assembly path — a step AMRFinderPlus runs only for
+`--organism Escherichia`. Both were invisible on one species and unmissable on
+two, which is an argument for a second species independent of anything the
+second species said. Full account in [`docs/ecoli.md`](docs/ecoli.md), report in
+[`docs/ecoli-report/`](docs/ecoli-report/report.md).
+
 ## What has and has not been measured
 
 | | |
 |---|---|
-| **Measured** | the full pipeline on 120 simulated genomes and on 708 real *K. pneumoniae* genomes — both CV schemes, both models, both baselines, every stage under Snakemake |
-| **Not measured** | pan-genome or k-mer features on real data; Bakta/Prokka; `unitig-counter`; a second species; an independently sampled second drug; scaling past ~1,000 genomes |
+| **Measured** | the full pipeline on 120 simulated genomes, on 708 real *K. pneumoniae* genomes and on 717 real *E. coli* genomes — both CV schemes, both models, both baselines, every stage under Snakemake |
+| **Not measured** | pan-genome or k-mer features on real data; Bakta/Prokka; `unitig-counter`; a third species; an independently sampled second drug; scaling past ~1,000 genomes; a geographically held-out validation set |
 
 Every number in the rest of this page comes from the **simulated** test
 profile. That is a deliberate choice rather than a shortcut: simulation is the

@@ -1,0 +1,127 @@
+# Pilot, second species: ciprofloxacin in *Escherichia coli*.
+#
+# This profile is the generality test. Every number in BENCHMARK.md was measured
+# on one species, and the central claim — that random cross-validation is
+# optimistic because folds leak lineages — is a claim about population structure,
+# not about *K. pneumoniae*. E. coli is the right second case: it is the other
+# Enterobacterales workhorse, it is far more deeply sampled in BV-BRC, and its
+# population is *more* structured, not less — the phylogroups (A, B1, B2, D, E,
+# F) are old, deep splits, and the globally dominant fluoroquinolone-resistant
+# clone ST131 sits inside B2. If grouping folds by lineage matters anywhere, it
+# should matter more here.
+#
+# Nothing about the method changes. What changes is the species, the AMRFinderPlus
+# organism, the assembly-size QC window, and the resistance determinants the
+# interpretation stage counts as "known".
+#
+#   snakemake --config config_path=config.ecoli.yaml --cores 8
+
+extends: config.pilot.yaml
+
+project:
+  workdir: work/ecoli
+
+data:
+  species: Escherichia coli
+  taxon_id: 562
+  antibiotic: ciprofloxacin
+  max_genomes: 500
+  min_per_class: 50
+  # Measured 2026-12-21 against the live API: 238,861 ciprofloxacin rows for
+  # taxon 562, covering 91,944 genomes with an unambiguous label (69,655 S /
+  # 22,289 R, plus 102 genomes dropped for contradicting themselves). The old
+  # 200k default truncated that, and a truncated page is submission order, not
+  # a random sample.
+  phenotype_limit: 400000
+
+qc:
+  # E. coli assemblies are smaller than K. pneumoniae's: ~4.6-5.5 Mb against
+  # ~5.3-5.8 Mb. The inherited 4.5 Mb floor would reject genuine small-genome
+  # isolates near the Shigella end of the species, and the 7 Mb ceiling is
+  # wider than anything real here.
+  min_genome_length: 4200000
+  max_genome_length: 6500000
+
+annotate:
+  genus: Escherichia
+  threads: 2
+  amr:
+    amrfinder: true
+    rgi: false
+    # The only organism name AMRFinderPlus 4.2.22 accepts for this species is
+    # the genus, not the binomial: `amrfinder -l` lists `Escherichia`, which
+    # covers E. coli and Shigella together. Passing `Escherichia_coli` is an
+    # error, not a synonym.
+    organism: Escherichia
+
+features:
+  types: [amr_gene, mutation_burden]
+  mutation_burden:
+    max_count: 4
+    groups:
+      # Same QRDR genes. The canonical E. coli numbering — GyrA 83/87, ParC
+      # 80/84 — is the numbering the K. pneumoniae positions were quoted
+      # against in the first place, so this group needs no translation here.
+      qrdr: [gyrA, parC, parE]
+
+population:
+  sketch_k: 21
+  sketch_size: 2000
+  linkage: average
+  sketch_workers: 5
+  # Inherited at 0.005 deliberately, and it is the one parameter that may be
+  # wrong for this species. On 708 K. pneumoniae genomes the median pairwise
+  # Mash distance was 0.012, so 0.005 cut the species into usable lineage
+  # clusters. E. coli's phylogroups are deeper, so the median should be larger
+  # and 0.005 should still group rather than shatter — but "should" is not
+  # "measured". The distance distribution lands in
+  # work/ecoli/03_features/ and is the first thing to check before reading any
+  # grouped-CV number out of this run.
+  cluster_threshold: 0.005
+
+interpret:
+  top_n: 50
+  # Ciprofloxacin determinants in E. coli. The chromosomal QRDR targets and the
+  # plasmid-borne qnr families are shared with K. pneumoniae; what differs is
+  # that the efflux route here is acrAB-tolC with marA/soxS/rob regulators,
+  # whereas oqxAB is native to the K. pneumoniae chromosome and only mobile in
+  # E. coli. Both lists are kept: finding oqxAB here would be a real finding,
+  # and it was found, in 14-18 of 717 genomes.
+  #
+  # WARNING, and the reason this list is kept rather than corrected: adding the
+  # efflux system broke the `known_genes` baseline for the committed run.
+  # The baseline rule is "resistant if any determinant is present", and acrF is
+  # present in 687 of 717 genomes (emrD in 313), so it predicted resistant for
+  # almost everyone: AUROC 0.5, specificity ~0. The number in
+  # docs/ecoli-report/baselines.tsv is therefore meaningless and documented as
+  # such in docs/ecoli.md. The list stays as it was so that the committed report
+  # reproduces from this file; before the next run, cut it back to determinants
+  # that *confer* resistance — the QRDR targets, the qnr families,
+  # aac(6')-Ib-cr, qepA, oqxAB — and leave the intrinsic pumps and their
+  # regulators out. AMRFinderPlus reports the core copies of acrA, acrB, tolC,
+  # marA, rob and mdfA in none of the 717 genomes anyway, so most of these
+  # entries are inert; only acrF and emrD do the damage.
+  known_genes:
+    - gyrA
+    - parC
+    - parE
+    - qnrA
+    - qnrB
+    - qnrS
+    - qnrD
+    - qnrE
+    - qnrVC
+    - aac(6')-Ib-cr
+    - qepA
+    - oqxA
+    - oqxB
+    - acrA
+    - acrB
+    - acrF
+    - tolC
+    - marA
+    - marR
+    - soxS
+    - rob
+    - emrD
+    - mdfA
