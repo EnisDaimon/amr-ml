@@ -1,0 +1,291 @@
+{
+ "antibiotic": "oxacillin",
+ "dataset": {
+  "genomes": 715,
+  "features": 242,
+  "resistant": 363,
+  "susceptible": 352,
+  "resistance_rate": 0.5077,
+  "clusters": 48,
+  "largest_cluster": 112,
+  "singleton_clusters": 14,
+  "feature_density": 0.13457
+ },
+ "summary": [
+  {
+   "model": "logistic_regression",
+   "scheme": "phylogeny_aware",
+   "auroc_mean": 0.9525,
+   "auroc_std": 0.0464,
+   "auprc_mean": 0.9295,
+   "auprc_std": 0.0661,
+   "accuracy_mean": 0.909,
+   "accuracy_std": 0.0966,
+   "balanced_accuracy_mean": 0.9093,
+   "balanced_accuracy_std": 0.0996,
+   "f1_mean": 0.8993,
+   "f1_std": 0.1139,
+   "mcc_mean": 0.8187,
+   "mcc_std": 0.1976,
+   "sensitivity_mean": 0.8958,
+   "sensitivity_std": 0.1282,
+   "specificity_mean": 0.9229,
+   "specificity_std": 0.0833,
+   "very_major_error_mean": 0.1042,
+   "very_major_error_std": 0.1282,
+   "major_error_mean": 0.0771,
+   "major_error_std": 0.0833,
+   "folds": 5,
+   "inner_scheme": "phylogeny_aware",
+   "runtime_seconds": 0.88
+  },
+  {
+   "model": "gradient_boosting",
+   "scheme": "phylogeny_aware",
+   "auroc_mean": 0.9444,
+   "auroc_std": 0.0522,
+   "auprc_mean": 0.8992,
+   "auprc_std": 0.0942,
+   "accuracy_mean": 0.9299,
+   "accuracy_std": 0.0928,
+   "balanced_accuracy_mean": 0.93,
+   "balanced_accuracy_std": 0.0939,
+   "f1_mean": 0.9231,
+   "f1_std": 0.1051,
+   "mcc_mean": 0.8596,
+   "mcc_std": 0.1881,
+   "sensitivity_mean": 0.94,
+   "sensitivity_std": 0.1109,
+   "specificity_mean": 0.92,
+   "specificity_std": 0.0807,
+   "very_major_error_mean": 0.06,
+   "very_major_error_std": 0.1109,
+   "major_error_mean": 0.08,
+   "major_error_std": 0.0807,
+   "folds": 5,
+   "inner_scheme": "phylogeny_aware",
+   "runtime_seconds": 87.68
+  },
+  {
+   "model": "gradient_boosting",
+   "scheme": "random",
+   "auroc_mean": 0.9972,
+   "auroc_std": 0.0023,
+   "auprc_mean": 0.9968,
+   "auprc_std": 0.0031,
+   "accuracy_mean": 0.993,
+   "accuracy_std": 0.0044,
+   "balanced_accuracy_mean": 0.993,
+   "balanced_accuracy_std": 0.0044,
+   "f1_mean": 0.9931,
+   "f1_std": 0.0043,
+   "mcc_mean": 0.9861,
+   "mcc_std": 0.0088,
+   "sensitivity_mean": 0.9945,
+   "sensitivity_std": 0.0067,
+   "specificity_mean": 0.9915,
+   "specificity_std": 0.007,
+   "very_major_error_mean": 0.0055,
+   "very_major_error_std": 0.0067,
+   "major_error_mean": 0.0085,
+   "major_error_std": 0.007,
+   "folds": 5,
+   "inner_scheme": "random",
+   "runtime_seconds": 90.98
+  },
+  {
+   "model": "logistic_regression",
+   "scheme": "random",
+   "auroc_mean": 0.9963,
+   "auroc_std": 0.0044,
+   "auprc_mean": 0.9945,
+   "auprc_std": 0.0081,
+   "accuracy_mean": 0.9874,
+   "accuracy_std": 0.0052,
+   "balanced_accuracy_mean": 0.9874,
+   "balanced_accuracy_std": 0.0053,
+   "f1_mean": 0.9876,
+   "f1_std": 0.0051,
+   "mcc_mean": 0.9749,
+   "mcc_std": 0.0105,
+   "sensitivity_mean": 0.9862,
+   "sensitivity_std": 0.0001,
+   "specificity_mean": 0.9886,
+   "specificity_std": 0.0107,
+   "very_major_error_mean": 0.0138,
+   "very_major_error_std": 0.0001,
+   "major_error_mean": 0.0114,
+   "major_error_std": 0.0107,
+   "folds": 5,
+   "inner_scheme": "random",
+   "runtime_seconds": 0.97
+  }
+ ],
+ "optimism": [
+  {
+   "model": "gradient_boosting",
+   "random": 0.9972,
+   "phylogeny_aware": 0.9444,
+   "optimism": 0.0528
+  },
+  {
+   "model": "logistic_regression",
+   "random": 0.9963,
+   "phylogeny_aware": 0.9525,
+   "optimism": 0.0438
+  }
+ ],
+ "concordance": {
+  "top_n": 50,
+  "known_mechanism_features": 1,
+  "known_mechanism_fraction": 0.02,
+  "recovered_genes": [],
+  "unexplained_top_features": [
+   "amr_gene:sej",
+   "amr_gene:glpT_V213I",
+   "amr_gene:splE",
+   "amr_gene:seu",
+   "amr_gene:mprF_L826F",
+   "amr_gene:sel26",
+   "amr_gene:glpT_F3I",
+   "amr_gene:selX",
+   "amr_gene:tet(K)",
+   "mut_burden:ileS>=1"
+  ],
+  "model": "logistic_regression",
+  "params": {
+   "clf__alpha": 0.1,
+   "clf__l1_ratio": 1.0
+  }
+ },
+ "environment": {
+  "generated_utc": "2026-12-23T10:53:53+00:00",
+  "git_revision": "410baf8",
+  "python": "3.13.9",
+  "platform": "macOS-27.3-arm64-arm-64bit-Mach-O",
+  "version_numpy": "2.5.5",
+  "version_pandas": "3.1.2",
+  "version_sklearn": "1.10.0",
+  "version_scipy": "1.18.1",
+  "version_matplotlib": "3.11.2"
+ },
+ "config": {
+  "project": {
+   "name": "amr-ml",
+   "seed": 42,
+   "workdir": "work/aureus"
+  },
+  "data": {
+   "source": "bvbrc",
+   "species": "Staphylococcus aureus",
+   "taxon_id": 1280,
+   "antibiotic": "oxacillin",
+   "max_genomes": 500,
+   "min_per_class": 50,
+   "phenotype_limit": 400000
+  },
+  "qc": {
+   "max_contigs": 500,
+   "min_n50": 20000,
+   "min_genome_length": 2500000,
+   "max_genome_length": 3200000,
+   "min_completeness": 95.0,
+   "max_contamination": 5.0
+  },
+  "annotate": {
+   "tool": "bakta",
+   "genus": "Staphylococcus",
+   "threads": 2,
+   "amr": {
+    "amrfinder": true,
+    "rgi": false,
+    "organism": "Staphylococcus_aureus"
+   }
+  },
+  "features": {
+   "types": [
+    "amr_gene",
+    "mutation_burden"
+   ],
+   "mutation_burden": {
+    "max_count": 4,
+    "groups": {
+     "qrdr": [
+      "gyrA",
+      "parC",
+      "parE"
+     ],
+     "pbp": [
+      "pbp4",
+      "pbp2",
+      "gdpP"
+     ]
+    }
+   },
+   "pangenome": {
+    "tool": "panaroo",
+    "min_frequency": 0.01,
+    "core_threshold": 0.99
+   },
+   "kmer": {
+    "k": 31,
+    "tool": "unitig-counter",
+    "min_frequency": 0.05,
+    "max_frequency": 0.95,
+    "max_features": 200000
+   }
+  },
+  "population": {
+   "sketch_k": 21,
+   "sketch_size": 2000,
+   "linkage": "average",
+   "cluster_threshold": 0.005,
+   "sketch_workers": 5
+  },
+  "model": {
+   "targets": [
+    "logistic_regression",
+    "gradient_boosting"
+   ],
+   "class_weight": "balanced",
+   "select_k": 5000,
+   "grid_scale": "default",
+   "cv": {
+    "outer_folds": 5,
+    "inner_folds": 3,
+    "schemes": [
+     "random",
+     "phylogeny_aware"
+    ]
+   }
+  },
+  "interpret": {
+   "top_n": 50,
+   "shap_max_samples": 500,
+   "known_genes": [
+    "mecA",
+    "mecB",
+    "mecC",
+    "mecD"
+   ],
+   "ablation": {
+    "label": "fluoroquinolone",
+    "gene_prefixes": [
+     "gyrA",
+     "parC",
+     "parE"
+    ],
+    "burden_groups": [
+     "qrdr",
+     "gyrA",
+     "parC",
+     "parE"
+    ],
+    "model": "logistic_regression"
+   }
+  },
+  "report": {
+   "outdir": "results"
+  }
+ }
+}

@@ -1,0 +1,42 @@
+{
+  "ablated_class": "fluoroquinolone",
+  "model": "logistic_regression",
+  "ablated_features": [
+    "amr_gene:gyrA_E88A",
+    "amr_gene:gyrA_E88G",
+    "amr_gene:gyrA_E88K",
+    "amr_gene:gyrA_G106D",
+    "amr_gene:gyrA_S84A",
+    "amr_gene:gyrA_S84L",
+    "amr_gene:gyrA_S85P",
+    "amr_gene:parC_E84G",
+    "amr_gene:parC_E84K",
+    "amr_gene:parC_E84V",
+    "amr_gene:parC_S80F",
+    "amr_gene:parC_S80Y",
+    "amr_gene:parE_D432N",
+    "amr_gene:parE_D432V",
+    "amr_gene:parE_P451S",
+    "amr_gene:parE_P585S",
+    "mut_burden:gyrA>=1",
+    "mut_burden:gyrA>=2",
+    "mut_burden:parC>=1",
+    "mut_burden:parC>=2",
+    "mut_burden:parE>=1",
+    "mut_burden:qrdr>=1",
+    "mut_burden:qrdr>=2",
+    "mut_burden:qrdr>=3",
+    "mut_burden:qrdr>=4"
+  ],
+  "auroc": {
+    "full|random": 0.9965,
+    "full|phylogeny_aware": 0.9642,
+    "minus_fluoroquinolone|random": 0.9973,
+    "minus_fluoroquinolone|phylogeny_aware": 0.9669,
+    "only_fluoroquinolone|random": 0.7997,
+    "only_fluoroquinolone|phylogeny_aware": 0.7812
+  },
+  "grouped_cost_of_removal": -0.0027000000000000357,
+  "grouped_from_off_target_alone": 0.7812,
+  "genomes": 715
+}

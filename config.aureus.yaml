@@ -1,0 +1,289 @@
+# Fourth species: oxacillin in *Staphylococcus aureus*.
+#
+# This profile is a positive control, and it is the first run whose point is to
+# succeed rather than to surprise.
+#
+# Three runs in, every one of them ended the same way: the model predicted well
+# and the curated determinant list did not explain it. K. pneumoniae, 2 of the
+# top 50 features on the list; E. coli, a list so badly specified it put acrF
+# in 687 of 717 genomes and scored AUROC 0.5; P. aeruginosa, 1 of the top 50,
+# with a fluoroquinolone mutation as the best single predictor of a carbapenem
+# phenotype.
+#
+# That is three observations of "mechanism not found" and no way to tell which
+# of two explanations produced them:
+#
+#   (a) the collections genuinely had no strong causal feature in the matrix,
+#       which is what each run's write-up concluded, or
+#   (b) the pipeline systematically fails to surface causal features, in which
+#       case every conclusion above is an artefact of my own tooling.
+#
+# Nothing measured so far separates these. A run whose answer is known in
+# advance does. Oxacillin resistance in S. aureus is as close to a single-gene
+# phenotype as clinical AMR gets: the mecA gene, carried on the SCCmec
+# cassette, encodes PBP2a, an alternative penicillin-binding protein with low
+# beta-lactam affinity. Methicillin-resistant means mecA-positive, near enough
+# that the clinical literature uses the two interchangeably. It is also the
+# feature type this pipeline handles best — a gene that is either present or
+# absent, reported directly by AMRFinderPlus, needing no variant calling and no
+# regulatory inference.
+#
+# So the prediction, written before the run, is that the thing which has failed
+# three times will work here:
+#
+#   * grouped AUROC (gradient boosting) > 0.95
+#   * the `known_genes` baseline — four gene names, one rule — > 0.93
+#   * the gap between that baseline and the full model < 0.03
+#   * more than 10% of the top 50 features map to the curated list
+#   * optimism (random - grouped) < 0.02
+#
+# If those hold, explanation (a) survives and the three previous write-ups
+# stand. If the baseline is poor *here*, on a phenotype whose cause is a single
+# well-annotated gene, then explanation (b) is live and the earlier runs need
+# re-reading, not re-reporting.
+#
+# One prediction in that list is the shakiest, and it is the last. S. aureus is
+# clonal: MRSA spreads as a handful of successful lineages (ST22/EMRSA-15,
+# ST8/USA300, ST239, ST5) rather than by cassette transfer between unrelated
+# backgrounds. mecA is therefore *both* causal *and* lineage-bound, which is
+# the exact opposite of the gyrA situation in run three, where the useful
+# marker spread horizontally across 75 of 204 clusters and grouped folds could
+# not touch it. Here grouping may remove signal that is genuinely mechanistic.
+# If optimism comes out large, the honest reading is not "leakage" but "grouped
+# CV penalised a real cause for travelling with its lineage" — and that is a
+# cost of the method worth having measured, not a result to tune away.
+#
+#   snakemake --config config_path=config.aureus.yaml --cores 8
+#   python scripts/lineage_confounding.py --config config.aureus.yaml
+#   python scripts/coresistance_ablation.py --config config.aureus.yaml \
+#       --drop-prefix gyrA --drop-prefix grlA --drop-prefix grlB \
+#       --drop-group qrdr --label fluoroquinolone
+
+extends: config.pilot.yaml
+
+project:
+  workdir: work/aureus
+
+data:
+  species: Staphylococcus aureus
+  taxon_id: 1280
+  antibiotic: oxacillin
+  max_genomes: 500
+  min_per_class: 50
+  # Measured against the live API on 2026-12-23. Oxacillin is the best-covered
+  # beta-lactam for this taxon: 50,536 rows, against methicillin 42,120 and
+  # cefoxitin 26,243. Those 50,536 rows touch 24,381 genomes and resolve to
+  # 23,967 with an unambiguous label — 12,658 R / 11,309 S, a 52.8% resistance
+  # rate and the most balanced of the four collections.
+  #
+  # 414 genomes were dropped for contradicting themselves, four times the rate
+  # seen in E. coli (102) or P. aeruginosa (100). Oxacillin is a drug where
+  # disc, broth and cefoxitin-surrogate methods disagree at the breakpoint, so
+  # some of that is method and not transcription error. It is worth a look in
+  # the report; it is not worth overriding.
+  #
+  # Also measured: 24,034 of the raw rows carry a measurement but no S/I/R
+  # call, and 3 are `intermediate`. Both are dropped by harmonise_phenotypes.
+  phenotype_limit: 400000
+
+qc:
+  # Measured on a random 300 of the labelled genomes rather than assumed:
+  # median assembly 2.79 Mb, p1 2.55 Mb, p99 3.05 Mb, largest 3.41 Mb. The
+  # inherited 4.5 Mb floor would have rejected the entire species, which is the
+  # whole reason this block exists.
+  #
+  # The floor also matters for a reason the Gram-negative runs did not have:
+  # the same sample contains an entry of 1,658 bp with genome_status
+  # `plasmid`. BV-BRC's genome core carries plasmid-only records alongside
+  # whole assemblies and the fetch stage does not filter on genome_status, so
+  # the length floor is what excludes them. (The sample also held 7
+  # `deprecated` records. They are not filtered either; at 2.3% they are left
+  # to the other thresholds rather than given a new one mid-project.)
+  min_genome_length: 2500000
+  max_genome_length: 3200000
+  # Both inherited unchanged, and for once that is comfortable rather than
+  # provisional: the sample has a median of 43 contigs against P. aeruginosa's
+  # 104, with p95 208 and p99 501, so a 500-contig cap costs about 1%. N50 is
+  # median 184 kb, p5 38.5 kb, p1 7.3 kb — a 20 kb floor costs a few per cent.
+  # This is a far cleaner collection than run three's.
+  max_contigs: 500
+  min_n50: 20000
+  # Inherited at 95.0 and 5.0, and both are close to inert here, which needs
+  # saying out loud because contamination was the single largest filter in run
+  # three (75 of 96 rejections).
+  #
+  # Only 79 of the 300 sampled genomes carry a checkm_contamination value at
+  # all, and apply_filters skips the test when the field is missing rather than
+  # failing the genome. So roughly three quarters of this collection is
+  # unscreened for contamination no matter what this number says. Completeness
+  # is better covered (295 of 300) but barely binds: p1 is 97.
+  #
+  # Left as they are on purpose. Tightening them would do nothing to the
+  # unmeasured majority, and failing genomes for a missing field would discard
+  # three quarters of the species to look rigorous.
+  min_completeness: 95.0
+  max_contamination: 5.0
+
+annotate:
+  genus: Staphylococcus
+  threads: 2
+  amr:
+    amrfinder: true
+    rgi: false
+    # Verified against `amrfinder -l` on database 2026-10-29.1, which accepts
+    # the binomial here (unlike E. coli, where only the genus is valid).
+    # Organism gating matters for this species: it is what lets AMRFinderPlus
+    # separate acquired determinants from the core staphylococcal genome.
+    organism: Staphylococcus_aureus
+
+features:
+  types: [amr_gene, mutation_burden]
+  mutation_burden:
+    max_count: 4
+    groups:
+      # Inherited unchanged, after a round trip through being wrong.
+      #
+      # The staphylococcal literature calls the topoisomerase IV subunits grlA
+      # and grlB, so this group was first rewritten as [gyrA, grlA, grlB] on
+      # that basis. AMRFinderPlus database 2026-10-29.1 does not use those
+      # symbols: it reports parC_S80F, parE_D432N and so on for S. aureus, the
+      # same symbols as for the Gram-negatives. The rewrite therefore named two
+      # genes the database never emits, the group collapsed to gyrA alone, and
+      # `qrdr>=1` was dropped from the matrix for exactly duplicating
+      # `gyrA>=1`. Measured, not deduced: the collection carries parC
+      # substitutions in 5 distinct forms and parE in 4.
+      #
+      # This is the E. coli organism-name error again — reasoning from what the
+      # species is called rather than from what the tool accepts — and it is the
+      # second time in this project that the fix was to go and read the
+      # database.
+      #
+      # This group is the run's second experiment, and the reason it is here
+      # rather than left out. In run three a fluoroquinolone mutation was the
+      # best available predictor of a carbapenem phenotype, because resistant
+      # strains collect determinants together. S. aureus should show the same
+      # co-resistance: the successful MRSA lineages are ciprofloxacin-resistant
+      # too, so gyrA/grlA substitutions will correlate with oxacillin here as
+      # surely as gyrA did with meropenem there.
+      #
+      # The difference is that this time the honest causal feature is also in
+      # the matrix. So the question becomes sharper than "is there a shortcut":
+      # offered mecA and offered a confounder, which does the model rank first?
+      # A model that still prefers the confounder when the cause is available
+      # would say something much worse about the method than run three did.
+      qrdr: [gyrA, parC, parE]
+      # The minority route to the same phenotype, and a genuine test of whether
+      # the matrix can represent anything beyond gene arrival. Borderline
+      # oxacillin resistance in mecA-negative isolates runs through mutations
+      # in pbp4 and its promoter, in gdpP, and through blaZ hyperproduction.
+      # These genes are present in essentially every S. aureus, so they are
+      # kept out of known_genes below; as substitution counts they are legal,
+      # because what is being counted is variation and not presence.
+      pbp: [pbp4, pbp2, gdpP]
+
+population:
+  sketch_k: 21
+  sketch_size: 2000
+  linkage: average
+  sketch_workers: 5
+  # Inherited at 0.005 for the fourth time, and this is the run where it is
+  # most likely to be wrong — in a new direction.
+  #
+  # The three species so far had median pairwise Mash distances of 0.0119
+  # (K. pneumoniae), 0.0245 (E. coli) and 0.0104 (P. aeruginosa), all
+  # comfortably above the threshold, so 0.005 cut each species into 200-280
+  # clusters. S. aureus is markedly less diverse than any of them: it is a
+  # young, clonal species whose whole global population sits inside a handful
+  # of clonal complexes. The median may well fall *below* 0.005, and if it
+  # does, average-linkage clustering at that height merges most of the species
+  # into a few very large clusters.
+  #
+  # That failure mode is worth naming in advance because of what it does to the
+  # rest of the run rather than to the clustering table. Grouped folds over
+  # three or four giant clusters are not phylogeny-aware cross-validation; they
+  # are a four-fold split with almost no held-out lineage diversity, and both
+  # the grouped AUROC and the optimism gap computed from them would be close to
+  # meaningless. The first thing to read out of this run is therefore
+  # work/aureus/03_features/mash_distances.summary.json, before any grouped
+  # number, exactly as in the previous three runs.
+  #
+  # The threshold stays where it is until that distribution has been seen and
+  # the change has been agreed. Retuning it now, on an expectation, would be
+  # fitting the population-structure parameter to a prediction about the
+  # population structure.
+  cluster_threshold: 0.005
+
+interpret:
+  top_n: 50
+
+  # Run three found that a fluoroquinolone mutation was the best single
+  # predictor of a carbapenem phenotype, because resistant strains collect
+  # determinants together. Measuring that was a post-hoc script invoked by
+  # hand; from this run on it is a stage, declared here, so the measurement
+  # happens whether or not anybody remembers to ask for it.
+  #
+  # Fluoroquinolone again, deliberately, rather than the class most likely to
+  # confound *this* drug. Ablating the same class as run three is what makes
+  # the two numbers comparable, and gyrA/grlA substitutions are strongly
+  # MRSA-associated, so the confounder is genuinely present here.
+  #
+  # The interesting arm is `only_fluoroquinolone`. In run three it reached 97%
+  # of the full model's grouped AUROC with 24 of 745 features, and the full
+  # model had no better option. Here it does: mecA is in the matrix. If the
+  # off-target arm still scores near the full model, the causal feature is
+  # being matched by a confounder it should beat.
+  #
+  # norA is left out on purpose. It is the intrinsic staphylococcal efflux
+  # pump, present in essentially every genome, so ablating it would remove a
+  # constant and prove nothing — the oprD error in a different costume.
+  # `burden_groups` matches the name a burden feature carries before the
+  # `>=`, which is a *gene* unless a configured group survived into the matrix.
+  # Both are listed: `qrdr` when the group column exists, and the three genes
+  # for when it was dropped as a duplicate of one of them. Listing only the
+  # group silently ablated 7 of the 21 fluoroquinolone features on the first
+  # pass — the gyrA substitutions, with gyrA/parC/parE burdens left in.
+  ablation:
+    label: fluoroquinolone
+    gene_prefixes: [gyrA, parC, parE]
+    burden_groups: [qrdr, gyrA, parC, parE]
+    model: logistic_regression
+
+  # Four gene names. This is the shortest known_genes list in the project and
+  # that is the experiment.
+  #
+  # The three previous lists failed in two distinct ways and both are avoided
+  # here deliberately. The E. coli list was too wide: it named intrinsic efflux
+  # pumps on correct biological reasoning, acrF turned out to be in 96% of the
+  # collection, and the baseline rule "resistant if any determinant is present"
+  # fired for almost everyone. The P. aeruginosa list was correctly narrow but
+  # could not name the actual mechanism at all, because oprD loss and ampC
+  # derepression are not genes arriving.
+  #
+  # Oxacillin has neither problem. The cause is an acquired gene, it is absent
+  # from susceptible isolates by definition, and it is annotated. mecA is the
+  # overwhelming majority; mecC is the divergent LGA251 homologue found mostly
+  # in livestock-associated strains, mecB and mecD are the plasmid- and
+  # element-borne relatives described in other staphylococci and included
+  # because their absence should be measured rather than assumed.
+  #
+  # Kept out on purpose, each for a reason the earlier runs taught:
+  #
+  #   * mecR1 and mecI, the cassette's own regulators. They co-occur with mecA
+  #     rather than conferring anything, so including them would inflate the
+  #     baseline's apparent coverage without adding a determinant.
+  #   * blaZ. It is a penicillinase: it confers penicillin resistance and, at
+  #     most, the borderline oxacillin phenotype. It is also common in
+  #     methicillin-*susceptible* isolates, so it is the acrF error waiting to
+  #     happen on this species.
+  #   * pbp4, pbp2 and gdpP. Present in every S. aureus; on a presence/absence
+  #     rule they would match the species rather than a determinant, which is
+  #     the oprD error. They appear above as substitution counts instead.
+  #
+  # Carriage still gets measured before this baseline is quoted anywhere. That
+  # check is part of reporting a run now, and on this run it is also the
+  # primary result.
+  known_genes:
+    - mecA
+    - mecB
+    - mecC
+    - mecD

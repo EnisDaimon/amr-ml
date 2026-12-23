@@ -112,6 +112,19 @@ population:
 interpret:
   top_n: 50
 
+  # Added after the run, and it records what was actually measured rather than
+  # changing it: these are the exact filters the post-hoc ablation was invoked
+  # with, so docs/pseudomonas-figures/ablation_fluoroquinolone.json now
+  # reproduces from this file instead of from a command line in a write-up.
+  #
+  # 24 of 745 features matched. Removing them cost 0.0040 grouped AUROC; those
+  # 24 alone reached 0.9159 against the full model's 0.9437.
+  ablation:
+    label: fluoroquinolone
+    gene_prefixes: [gyrA, gyrB, parC, parE, qnr]
+    burden_groups: [qrdr]
+    model: logistic_regression
+
   # Acquired carbapenemases only, and the list is short on purpose.
   #
   # Read this next to what happened on E. coli, where the same field was

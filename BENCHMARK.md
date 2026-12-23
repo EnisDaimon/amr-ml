@@ -257,12 +257,79 @@ unpredicted, and a check that earned its place. Full account in
 [`docs/pseudomonas.md`](docs/pseudomonas.md), report in
 [`docs/pseudomonas-report/`](docs/pseudomonas-report/report.md).
 
+## Fourth species: 715 *S. aureus* genomes, and a positive control
+
+Three runs had ended with the model predicting well and the curated determinant
+list failing to explain it, and nothing measured separated "there was no causal
+feature to find" from "this pipeline cannot find one". Oxacillin in
+*S. aureus* separates them: resistance is `mecA`, an acquired gene that is
+either present or absent, which is the feature type this pipeline handles best.
+
+| Model | Random | Grouped | Optimism |
+|---|---|---|---|
+| Logistic regression, oxacillin | 0.9963 | 0.9525 | 0.0438 |
+| Gradient boosting, oxacillin | 0.9972 | 0.9444 | 0.0528 |
+
+`mecA` is the top feature at coefficient 15.80, **3.1x the next one** — no
+causal determinant had reached the top of that table in the previous three
+runs. Carriage, measured before the baseline was quoted: 393 of 715 genomes
+(55.0%), PPV 0.9211, and a resistance rate of **0.31%** among the 322 genomes
+without it.
+
+So the four-name `known_genes` rule finally works, and does better than that:
+
+| | Grouped AUROC |
+|---|---|
+| `known_genes` rule (4 gene names, one `if`) | **0.9508** |
+| Gradient boosting, 242 features, 87.7 s | 0.9444 |
+| Logistic regression, 242 features, 0.9 s | 0.9525 |
+
+Against 0.717, 0.5 and worse-than-useless on the three previous species, that
+is the answer to the second explanation: the pipeline surfaces a causal
+mechanism when there is one. The earlier conclusions stand.
+
+**The ablation, now a pipeline stage, closes run three's open question.** Run
+three found 24 fluoroquinolone features reaching 97% of a carbapenem model's
+grouped score. Repeating it where a genuine cause is also available:
+
+| Off-target class ablated | *P. aeruginosa* (meropenem) | *S. aureus* (oxacillin) |
+|---|---|---|
+| Off-target class alone, grouped | 0.9159 | 0.7812 |
+| Full model, grouped | 0.9437 | 0.9642 |
+| Off-target as share of full | **97%** | **81%** |
+| Cost of removing the class | +0.0040 | **-0.0027** |
+
+Removing all 25 fluoroquinolone features *improves* the grouped score. Offered
+both a cause and a confounder, the model takes the cause — which run three
+could not establish, having had no cause to offer.
+
+**And the headline needs a correction it did not get from the first three
+runs.** This run has the project's largest optimism gap (0.0528) and its most
+mechanistically sound model. Run three had the smallest gap (0.0314) and a
+confounded one. `mecA` is causal *and* lineage-bound, because MRSA spreads as a
+few successful clonal complexes rather than by cassette transfer between
+backgrounds, so grouped folds penalise a real determinant for travelling with
+its lineage. **Optimism measures transportability, not purity.** A large gap
+says a random-fold number will not survive unseen lineages; it does not say
+whether what the model learned was biology.
+
+Population structure was measured before any of this was read, and the
+prediction about it was wrong: *S. aureus*'s median pairwise Mash distance is
+0.0150, *higher* than two of the three Gram-negatives. Clonality shows up in the
+tail instead — p1 of 0.0007 and **8.39% of pairs below the 0.005 threshold**
+against *P. aeruginosa*'s 1.71% — giving 48 clusters rather than ~200. The
+threshold was left unchanged for the fourth run. 715 of 750 genomes passed QC
+(95.3%, the cleanest collection yet) and the run took 1h 04m, the cheapest, on
+2.8 Mb assemblies. Full account in [`docs/aureus.md`](docs/aureus.md), including
+the gene-name error that made the first pass of the ablation wrong, report in
+[`docs/aureus-report/`](docs/aureus-report/report.md).
+
 ## What has and has not been measured
 
 | | |
 |---|---|
-| **Measured** | the full pipeline on 120 simulated genomes and on three real species — 708 *K. pneumoniae*, 717 *E. coli*, 654 *P. aeruginosa* — both CV schemes, both models, both baselines, every stage under Snakemake; plus a co-resistance ablation on the third |
-| **Not measured** | pan-genome or k-mer features on real data; Bakta/Prokka; `unitig-counter`; a fourth species; an independently sampled second drug; scaling past ~1,000 genomes; a geographically held-out validation set; any CV scheme that defeats co-resistance confounding |
+| **Measured** | the full pipeline on 120 simulated genomes and on four real species — 708 *K. pneumoniae*, 717 *E. coli*, 654 *P. aeruginosa*, 715 *S. aureus* — both CV schemes, both models, both baselines, every stage under Snakemake; plus a co-resistance ablation, which is a pipeline stage from the fourth run on; plus one positive control, where the mechanism is known in advance and was recovered |
+| **Not measured** | pan-genome or k-mer features on real data; Bakta/Prokka; `unitig-counter`; a fifth species; an independently sampled second drug; scaling past ~1,000 genomes; a geographically held-out validation set; any CV scheme that defeats co-resistance confounding; any way to tell a lineage-bound *cause* from lineage leakage by the optimism gap alone |
 
 Every number in the rest of this page comes from the **simulated** test
 profile. That is a deliberate choice rather than a shortcut: simulation is the

@@ -30,6 +30,13 @@ SIMULATED = CFG.get("data.source", "bvbrc") == "simulated"
 FEATURE_TYPES = set(CFG.get("features.types", ["gene_pa", "kmer"]))
 THREADS = int(CFG.get("annotate.threads", 4))
 
+# Co-resistance ablation, when the profile declares one. It is optional
+# because it is only meaningful where an off-target drug class is actually
+# represented in the matrix: on the simulated test collection there is no such
+# class to remove, and a profile that names none should not grow a failing rule.
+ABLATION = CFG.get("interpret.ablation") or {}
+ABLATION_LABEL = ABLATION.get("label", "off_target")
+
 
 def passing_genomes(wildcards):
     """Genome ids that cleared QC.
@@ -46,6 +53,10 @@ def passing_genomes(wildcards):
 rule all:
     input:
         REPORT / "report.done",
+        # Measuring how much of the score rests on co-resistance is part of
+        # reporting a run now rather than a post-hoc script someone remembers
+        # to invoke. See docs/pseudomonas.md for why that changed.
+        *([INTERPRET / f"ablation_{ABLATION_LABEL}.json"] if ABLATION else []),
 
 
 include: "workflow/rules/fetch.smk"

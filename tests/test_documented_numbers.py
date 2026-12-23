@@ -178,7 +178,7 @@ def _population(species: str) -> dict:
     write-ups cite them. Searching newest-first means a species added later is
     found without the earlier files needing to be rewritten.
     """
-    for figures in ("pseudomonas-figures", "ecoli-figures"):
+    for figures in ("aureus-figures", "pseudomonas-figures", "ecoli-figures"):
         path = ROOT / "docs" / figures / "mash_distances.summary.json"
         if not path.exists():
             continue
@@ -523,4 +523,191 @@ def test_the_prediction_the_third_run_falsified_is_still_in_the_config() -> None
     assert "0.074" in config, "the pre-registered optimism prediction is gone from the config"
     assert "0.65" in config and "0.75" in config, (
         "the pre-registered AUROC range is gone from the config"
+    )
+
+
+def _aureus_carriage() -> dict:
+    return json.loads(
+        (ROOT / "docs" / "aureus-figures" / "marker_carriage.oxacillin.json").read_text(
+            encoding="utf-8"
+        )
+    )
+
+
+def _aureus_ablation() -> dict:
+    return json.loads(
+        (ROOT / "docs" / "aureus-figures" / "ablation_fluoroquinolone.json").read_text(
+            encoding="utf-8"
+        )
+    )
+
+
+def test_the_aureus_headline_matches_the_report() -> None:
+    """The fourth species' figures, in both places they are quoted.
+
+    The optimism gap is the one this run is cited for — it is the project's
+    largest, on the project's soundest model — so the exact values matter and
+    not their direction.
+    """
+    oxacillin = _summary("aureus-report")
+    for label, model in (
+        ("Logistic regression, oxacillin", "logistic_regression"),
+        ("Gradient boosting, oxacillin", "gradient_boosting"),
+    ):
+        measured_random = oxacillin.loc[f"{model}|random", "auroc_mean"]
+        measured_grouped = oxacillin.loc[f"{model}|phylogeny_aware", "auroc_mean"]
+        for document in ("docs/aureus.md", "BENCHMARK.md"):
+            cells = _cells(document, label)
+            assert _number(cells[1]) == round(measured_random, 4), document
+            assert _number(cells[2]) == round(measured_grouped, 4), document
+            assert _number(cells[3]) == round(measured_random - measured_grouped, 4), document
+
+
+def test_the_four_species_comparison_quotes_all_four_lineage_baselines() -> None:
+    """The lineage-only table in docs/aureus.md, against each run's own file."""
+    sources = {
+        "K. pneumoniae": ("pilot-figures", "lineage_only.ciprofloxacin.json"),
+        "E. coli": ("ecoli-figures", "lineage_only.ciprofloxacin.json"),
+        "P. aeruginosa": ("pseudomonas-figures", "lineage_only.meropenem.json"),
+        "S. aureus": ("aureus-figures", "lineage_only.oxacillin.json"),
+    }
+    measured = {}
+    for species, (figures, name) in sources.items():
+        payload = json.loads((ROOT / "docs" / figures / name).read_text(encoding="utf-8"))
+        measured[species] = payload
+
+    random_cells = _cells("docs/aureus.md", "Lineage-only, random folds")
+    cramer_cells = _cells("docs/aureus.md", "Cramér's V, lineage vs phenotype")
+    for index, species in enumerate(sources, start=1):
+        assert _number(random_cells[index]) == round(
+            measured[species]["auroc"]["random"], 4
+        ), f"{species} random-fold lineage-only baseline"
+        assert _number(cramer_cells[index]) == round(
+            measured[species]["association"]["cramers_v"], 3
+        ), f"{species} Cramér's V"
+
+
+def test_the_aureus_population_claims_match_the_measurement() -> None:
+    """The clonality argument rests on the tail, not the median, so check both.
+
+    The write-up's point is that S. aureus's *median* distance is unremarkable
+    while the share of near-identical pairs is five times P. aeruginosa's. Both
+    halves are quoted and both are checked, because the argument collapses if
+    either is wrong.
+    """
+    aureus = _population("staphylococcus_aureus")
+    pseudomonas = _population("pseudomonas_aeruginosa")
+    assert aureus["clusters"] == 48
+    assert aureus["largest_cluster"] == 112
+    assert aureus["singleton_clusters"] == 14
+    assert aureus["cluster_threshold"] == 0.005, "the threshold was not to be retuned"
+
+    text = (ROOT / "docs" / "aureus.md").read_text(encoding="utf-8")
+    assert f"{aureus['mash_distance']['median']:.4f}" in text
+    assert f"{aureus['mash_distance']['p1']:.4f}" in text
+    share = aureus["mash_distance"]["fraction_below_threshold"]
+    assert f"{share * 100:.2f}%" in text
+    # The comparison that carries the argument.
+    assert share > 4 * pseudomonas["mash_distance"]["fraction_below_threshold"]
+    assert aureus["mash_distance"]["median"] > pseudomonas["mash_distance"]["median"]
+
+
+def test_the_aureus_ablation_is_quoted_from_the_run() -> None:
+    """Run four's ablation, and the comparison with run three that it exists for."""
+    ablation = _aureus_ablation()
+    assert ablation["ablated_class"] == "fluoroquinolone"
+    arms = {
+        "full": 242,
+        "minus fluoroquinolone": 217,
+        "only fluoroquinolone": len(ablation["ablated_features"]),
+    }
+    for label, n_features in arms.items():
+        cells = _cells("docs/aureus.md", label)
+        assert int(cells[1]) == n_features, f"{label} feature count"
+        key = label.replace(" ", "_") if label != "full" else "full"
+        assert _number(cells[2]) == round(ablation["auroc"][f"{key}|random"], 4), label
+        assert _number(cells[3]) == round(
+            ablation["auroc"][f"{key}|phylogeny_aware"], 4
+        ), label
+
+    for document in ("docs/aureus.md", "BENCHMARK.md"):
+        cells = _cells(document, "Off-target class alone, grouped")
+        assert _number(cells[2]) == round(ablation["grouped_from_off_target_alone"], 4), document
+
+
+def test_the_ablation_removed_both_kinds_of_fluoroquinolone_feature() -> None:
+    """The artefact-level guard the configuration cannot provide.
+
+    The first pass of this run ablated 7 features instead of 25: the `qrdr`
+    burden group had been rewritten to name grlA and grlB, symbols
+    AMRFinderPlus does not emit for S. aureus, so it collapsed to gyrA and was
+    dropped from the matrix as a duplicate — leaving every burden column and
+    both other genes' substitutions in the "ablated" model.
+
+    No test over `config.aureus.yaml` can catch that, because `parC` is a
+    well-formed gene name and only the species says it is the wrong one. This
+    test reads what the ablation actually removed, which is the only place the
+    mistake was visible, and it fails on that first pass.
+    """
+    removed = _aureus_ablation()["ablated_features"]
+    kinds = {name.split(":", 1)[0] for name in removed}
+    assert kinds == {"amr_gene", "mut_burden"}, (
+        f"the ablation removed only {sorted(kinds)} features; a drug class is "
+        "represented both as acquired genes and as substitution counts, and "
+        "removing one kind leaves the other in the model"
+    )
+    genes = {name.split(":", 1)[1].split(">=")[0].split("_")[0].lower() for name in removed}
+    assert {"gyra", "parc", "pare"} <= genes, (
+        f"the ablation removed substitutions in {sorted(genes)}; the "
+        "fluoroquinolone targets in this database are gyrA, parC and parE"
+    )
+
+
+def test_the_aureus_marker_table_matches_the_measured_carriage() -> None:
+    """mecA's carriage, and the number the positive control turns on."""
+    carriage = _aureus_carriage()
+    mec_a = carriage["markers"]["mecA"]
+    cells = _cells("docs/aureus.md", "mecA")
+    assert int(cells[1]) == mec_a["carriers"]
+    assert _number(cells[2]) == round(mec_a["share"] * 100, 1)
+    assert _number(cells[3]) == round(mec_a["ppv"], 4)
+    # The claim the whole run rests on: almost nobody without mecA is resistant.
+    assert _number(cells[4]) == round(mec_a["r_rate_non_carriers"], 4)
+    assert mec_a["r_rate_non_carriers"] < 0.01
+
+    text = (ROOT / "docs" / "aureus.md").read_text(encoding="utf-8")
+    non_carriers = carriage["genomes"] - mec_a["carriers"]
+    assert str(non_carriers) in text, "the write-up states how many genomes lack mecA"
+
+
+def test_the_four_gene_baseline_really_does_beat_the_boosting_model() -> None:
+    """The fourth run's headline claim, checked rather than asserted.
+
+    Both documents say a four-name rule outscores gradient boosting under
+    leave-one-cluster-out. If a rerun ever reverses that, the sentence has to
+    change, and this is what makes it change.
+    """
+    baseline = _baselines("aureus-report").loc[("known_genes", "phylogeny_aware"), "auroc"]
+    boosting = _summary("aureus-report").loc["gradient_boosting|phylogeny_aware", "auroc_mean"]
+    assert baseline > boosting, (
+        f"known_genes {baseline:.4f} no longer beats gradient boosting {boosting:.4f}"
+    )
+    for document in ("docs/aureus.md", "BENCHMARK.md"):
+        text = (ROOT / document).read_text(encoding="utf-8")
+        assert f"{baseline:.4f}" in text, f"{document} does not quote the baseline AUROC"
+
+
+def test_the_prediction_the_fourth_run_scored_is_still_in_the_config() -> None:
+    """The five predictions were written before the run; keep them readable.
+
+    Two of them failed, and one of those failed because I set a threshold the
+    experiment's own design could not reach. Deleting either from the profile
+    would turn a scored prediction into a claim about a run that went well.
+    """
+    text = (ROOT / "config.aureus.yaml").read_text(encoding="utf-8")
+    for fragment in ("> 0.95", "> 0.93", "< 0.03", "10%", "< 0.02"):
+        assert fragment in text, f"config.aureus.yaml no longer records {fragment!r}"
+    assert "grlA" in text, (
+        "the gene-name error is documented in the config; removing the note "
+        "removes the only record of why the run was executed twice"
     )

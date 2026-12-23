@@ -1,0 +1,40 @@
+{
+  "genomes": 715,
+  "resistant": 363,
+  "markers": {
+    "mecA": {
+      "carriers": 393,
+      "share": 0.5496503496503496,
+      "ppv": 0.9211195928753181,
+      "r_rate_non_carriers": 0.003105590062111801,
+      "matched": [
+        "amr_gene:mecA"
+      ]
+    },
+    "mecB": null,
+    "mecC": {
+      "carriers": 5,
+      "share": 0.006993006993006993,
+      "ppv": 0.2,
+      "r_rate_non_carriers": 0.5098591549295775,
+      "matched": [
+        "amr_gene:mecC",
+        "amr_gene:mecC2"
+      ]
+    },
+    "mecD": null
+  },
+  "any_known_gene": {
+    "carriers": 397,
+    "share": 0.5552447552447553,
+    "ppv": 0.9118387909319899,
+    "sensitivity": 0.9972451790633609,
+    "specificity": 0.9005681818181818
+  },
+  "baseline_auroc": {
+    "known_genes|random": 0.9488313442297622,
+    "majority|random": 0.5,
+    "known_genes|phylogeny_aware": 0.9507973382589752,
+    "majority|phylogeny_aware": 0.5
+  }
+}
