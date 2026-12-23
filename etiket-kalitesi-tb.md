@@ -355,3 +355,127 @@ hedeflediği için, sırayla uygulanırsa hasar birikir.
 
 > TB-Profiler ayrı bir ortama (`amrml-tb`) kurulmalı. Snakemake `amrml-bio`'ya
 > girebilir, ama `=8.30.0` pini ile.
+
+---
+
+# Ek 3: TB-Profiler kuruldu ve koştu — plan üç yerde daha yanlışmış
+
+2026-12-24. `conda create -n amrml-tb -c conda-forge -c bioconda tb-profiler -y`
+→ 168 paket, tb-profiler 7.0.1, minimap2 2.31, bwa 0.7.19, samtools 1.21,
+bcftools 1.21, freebayes 1.3.10, delly 1.3.3, python 3.12.15.
+
+`amrml-bio` doğrulandı, **hiç bozulmadı**: `ncbi-amrfinderplus 4.2.22`,
+`mash 2.3 h62e72df_11`, `snakemake 8.30.0`, `pandas 3.1.2 pypi_0`,
+`scikit-learn 1.10.0`, ve `amrfinder -l` hâlâ `2026-10-29.1` veritabanını buluyor.
+Ayrı ortam kararı tuttu.
+
+## 1. `--fasta` VAR. Engel diye yazdığım şey yokmuş.
+
+```
+$ tb-profiler profile --help
+Input Options:
+  --read1, -1 READ1     First read file
+  --read2, -2 READ2     Second read file
+  --bam, -a BAM         BAM file
+  --fasta, -f FASTA     Fasta file          <-- belgelerde hiç geçmiyor
+  --vcf, -v VCF         VCF file
+```
+
+Ek 1'de "planda olmayan yeni engel: girdi biçimi … bağımlılık sorusundan daha sert
+bir engel olabilir" diye yazmıştım. **Yanlıştı.** Belgeler eksikti, araç değil.
+SRA'dan yüzlerce GB ham okuma indirme senaryosu gereksiz.
+
+Ölçülen hız: tek genom **8,45 sn**; 23 genom ardışık **2 dk 19 sn** (≈6 sn/genom).
+750 genom için ≈1,3–1,8 saat tek iş parçacığıyla — AMRFinderPlus'ın *S. aureus*'ta
+genom başına 15,4 sn'sinden hızlı.
+
+Çıktılar: `results/<prefix>.results.json` ve `vcf/<prefix>.vcf.gz`.
+
+## 2. Veritabanı paketle birlikte geliyor. `update_tbdb` gerekmiyor.
+
+```
+$ tb-profiler list_db
+who_v3  618cf0ff  jodyphelan  Wed Mar 11 19:33:35 2026 +0100
+        /opt/anaconda3/envs/amrml-tb/share/tbprofiler/who_v3
+```
+
+68 MB, `--db who_v3` varsayılan. **`update_tbdb` bilerek çalıştırılmadı:** paketle
+gelen sürüm bir commit'e sabitlenmiş (`618cf0ff`), `update_tbdb` ise GitHub'dan
+hareketli bir hedef çeker. Bu depoda her şeyi sabitlediğimiz için paketle geleni
+kullanmak doğru varsayılan; güncellemek istenirse sürüm önce not edilmeli.
+
+## 3. Mutasyon biçimi HGVS — 12. başarısızlığın reçetesi yanlış hedefe nişan alıyor
+
+Devir notu "`_POINT_MUTATION`'ı küçük harf nükleotit değişimlerini (`rrs_a1401g`)
+kabul edecek şekilde genişlet" diyor. **TB-Profiler böyle bir dize hiç üretmiyor.**
+Gerçek çıktı iki ayrı alan:
+
+```json
+{ "gene_name": "rpoB",
+  "nucleotide_change": "c.1349C>T",
+  "protein_change":    "p.Ser450Leu",
+  "type": "missense_variant" }
+```
+
+Promotör varyantlarında `protein_change` **boş**:
+
+```json
+{ "gene_name": "eis", "nucleotide_change": "c.-10G>A",
+  "protein_change": "", "type": "upstream_gene_variant" }
+```
+
+Yani yapılacak iş bir regex genişletmesi değil, bir **HGVS → `gen_DEĞİŞİM`
+normalleştiricisi**: `p.Ser450Leu` → `S450L` (üç harfli aminoasit kodlarını tek
+harfe çevirmek gerekiyor), `protein_change` boşsa nükleotit biçimine düşmek.
+Bu, devir notunun tarif ettiğinden daha büyük bir iş ve regex'e hiç dokunmayabilir.
+
+## 4. İlaç adı yine ters: TB-Profiler `rifampicin` diyor
+
+BV-BRC'de `rifampin` (`rifampicin` → 0 satır, 2. başarısızlık). TB-Profiler'ın
+`drug_resistance_interpretation` listesinde ise **`rifampicin`**. Tam tersi.
+Config'in iki yazımı birden taşıması gerekiyor; birini diğerinin yerine kullanmak
+sessizce boş sonuç verir.
+
+Kapsanan 21 ilaç: rifampicin, rifapentine, isoniazid, ethambutol, pyrazinamide,
+moxifloxacin, levofloxacin, bedaquiline, delamanid, pretomanid, linezolid,
+streptomycin, amikacin, kanamycin, capreomycin, clofazimine, ethionamide,
+prothionamide, para-aminosalicylic_acid, cycloserine, terizidone.
+
+## 5. Pozitif kontrolün hedefi bulunuyor
+
+24 genomun 55 `dr_variants` kaydı içinde `rpoB p.Ser450Leu` var — rifampin
+direncinin kanonik mekanizması. Ayrıca `katG p.Ser315Thr`, `rpsL p.Lys43Arg`,
+`embB p.Met306Val`. Yani boru hattının önüne konacak sinyal gerçekten orada.
+
+Her varyanta ilaç bazında WHO v3 güven etiketi iliştirilmiş
+(`Assoc w R`, `Not assoc w R`, `Uncertain significance`). Bu, diğer dört türde elle
+küratörlenen `known_genes` listesinin yerine geçebilecek **hazır ve kaynaklı** bir
+determinant listesi — elle liste yazmanın iki kez hataya (`grlA`/`grlB`, *E. coli*
+organizma adı) yol açtığı düşünülürse önemli bir kazanç.
+
+## 6. Soy çağrısı çalışıyor, ama boşluk veriyor
+
+24 genomun soy dağılımı: Euro-American 11, East-Asian 9, Indo-Oceanic 1,
+East-African-Indian 1, **M.orygis 1**, ve **çağrı yapılamayan 1**.
+
+İki uyarı:
+
+- **Koleksiyon tek tür değil.** `1733.3541` *M. orygis* (La3) çıktı — MTBC üyesi ama
+  *M. tuberculosis sensu stricto* değil. BV-BRC onu "Mycobacterium tuberculosis"
+  diye adlandırıyor. Tam koleksiyonda bunun ne kadar yaygın olduğu **ölçülmedi**.
+- **`1773.27830` hiç soy çağrısı almadı** (`main_lineage` boş) ve 228 `other_variants`
+  taşıyor — diğerleri 20–107 arasında. Muhtemelen kötü ya da karışık bir montaj.
+  Yani soy etiketi `clusters.tsv` için kaynak yapılacaksa eksik değer politikası
+  gerekiyor; Mash eşiğinin aksine soy çağrısı boş dönebiliyor.
+
+`drtype` dağılımı: Susceptible 10, MDR-TB 6, HR-TB 3, Pre-XDR-TB 3, RR-TB 1,
+Other 1. Önceki oturum bu 24 genomu "12 R / 12 S" diye indirmişti; genotip temelli
+çağrı 10/14 veriyor, yani fenotip etiketiyle birebir örtüşmüyor — zaten beklenen,
+ama "12/12" diye anılmamalı.
+
+## Ölçülmeyenler
+
+- JSON şemasının `schema_version` 1.0.0 dışındaki sürümlerde nasıl değiştiği.
+- Tam koleksiyonda *M. tuberculosis* dışı MTBC üyelerinin oranı.
+- Soy çağrısının kaç genomda boş döndüğü (24'te 1, ama bu örneklem değil).
+- `--db who_v3` dışındaki panellerin ne verdiği.
