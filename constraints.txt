@@ -31,7 +31,11 @@ matplotlib==3.11.2
 #     `Snakefile` sets `PY = sys.executable`, so the interpreter that ran
 #     Snakemake is the one that ran every stage script. snakemake 8.30.0 caps
 #     Python below 3.13 and therefore CANNOT be what produced these reports;
-#     the runs used either Snakemake 9.x or `scripts/run_pipeline.py` directly.
+#     the runs used either Snakemake 9.x or `scripts/run_pipeline.py` directly,
+#     and nothing in the four reports distinguishes the two. Runs made from
+#     2026-12-24 on do record it (`version_snakemake` and `runner`), so this
+#     paragraph describes a closed gap in the existing artefacts, not an open
+#     one in the pipeline.
 #     The `snakemake=8.30.0` pin in `environment.yml` is a pin for *this
 #     machine's* conda environment — it keeps `conda` from dragging
 #     ncbi-amrfinderplus 4.2.22 down to 4.2.7 — not a reproduction of the runs.

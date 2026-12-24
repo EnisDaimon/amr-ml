@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import argparse
 import logging
+import os
 import pathlib
 import subprocess
 import sys
@@ -39,6 +40,9 @@ STAGES: list[tuple[str, list[str]]] = [
 
 
 def run(script_args: list[str], config_path: str) -> None:
+    # Inherited by the stage subprocess and recorded by
+    # `report.environment_record()`, so a report says which entry point made it.
+    os.environ.setdefault("AMRML_RUNNER", "scripts/run_pipeline.py")
     command = [sys.executable, *script_args, "--config", config_path]
     LOGGER.info("$ %s", " ".join(command))
     subprocess.run(command, check=True, cwd=REPO_ROOT)

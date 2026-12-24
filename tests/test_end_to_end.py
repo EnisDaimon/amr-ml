@@ -94,7 +94,18 @@ def test_report_directory_is_versioned_and_complete(pipeline_run):
     metrics = json.loads((run / "metrics.json").read_text(encoding="utf-8"))
     assert metrics["antibiotic"] == "ciprofloxacin"
     assert metrics["dataset"]["genomes"] > 0
-    assert metrics["environment"]["version_sklearn"]
+    environment = metrics["environment"]
+    assert environment["version_sklearn"]
+
+    # The engine is part of the result: `Snakefile` sets `PY = sys.executable`,
+    # so whatever ran the workflow ran every stage script. This fixture drives
+    # the pipeline through `scripts/run_pipeline.py`, two subprocess hops from
+    # the report, which is exactly the propagation worth testing.
+    assert environment["runner"] == "scripts/run_pipeline.py", (
+        f"the report credits {environment['runner']!r}; the entry point must "
+        "identify itself so a result can be traced to how it was produced"
+    )
+    assert environment["version_snakemake"]
 
 
 def test_predictions_cover_every_genome_once_per_configuration(pipeline_run):

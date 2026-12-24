@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import platform
 import subprocess
 import sys
@@ -379,18 +380,45 @@ def make_results_dir(root: str | Path, antibiotic: str) -> Path:
 
 
 def environment_record() -> dict[str, str]:
-    """Provenance stamped into every report."""
+    """Provenance stamped into every report.
+
+    The analysis versions were recorded from the start; the engine was not, and
+    that omission cost real work. The project's first four runs record
+    ``python: 3.13.9``, and reconstructing which Snakemake produced them had to
+    be done by elimination — ``snakemake=8.30.0`` caps Python below 3.13, so it
+    cannot have been the one, which leaves 9.x or a direct
+    ``scripts/run_pipeline.py`` invocation and no way to tell which. Since
+    ``Snakefile`` sets ``PY = sys.executable``, the engine's interpreter is the
+    one that runs every stage script, so the engine is part of the result and
+    belongs in the record.
+    """
     versions = {}
     for module in ("numpy", "pandas", "sklearn", "scipy", "matplotlib"):
         try:
             versions[module] = __import__(module).__version__
         except Exception:  # pragma: no cover - defensive
             versions[module] = "unavailable"
+
+    # Imported rather than asked of the runner, so that it describes the
+    # interpreter this stage actually ran under. "absent" is a finding, not a
+    # failure: it means the stage ran in an interpreter with no Snakemake in
+    # it, which is what a direct `scripts/run_pipeline.py` run looks like.
+    try:
+        import snakemake  # noqa: PLC0415 - optional, and only needed here
+
+        versions["snakemake"] = snakemake.__version__
+    except Exception:
+        versions["snakemake"] = "absent"
+
     return {
         "generated_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "git_revision": git_revision(),
         "python": sys.version.split()[0],
         "platform": platform.platform(),
+        # Set by whichever entry point launched the run — `Snakefile` or
+        # `scripts/run_pipeline.py` — and inherited by every stage subprocess.
+        # "unknown" means a stage script was invoked by hand.
+        "runner": os.environ.get("AMRML_RUNNER", "unknown"),
         **{f"version_{k}": v for k, v in versions.items()},
     }
 

@@ -7,10 +7,23 @@
 # `--config config_path=<file>` selects it, so a profile can switch the whole
 # run to simulated data without touching any rule.
 
+import os
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(workflow.basedir) / "src"))
+
+# Who launched this run, for `report.environment_record()`. Set here rather
+# than per-rule: Snakemake hands the parent environment to every job, so one
+# assignment covers all of them. `setdefault`, so that an outer runner that
+# already identified itself is not overwritten.
+try:
+    import snakemake as _snakemake  # aliased: a bare name could shadow an injected one
+
+    _engine = f"snakemake {_snakemake.__version__}"
+except Exception:  # pragma: no cover - the engine importing itself should not fail
+    _engine = "snakemake"
+os.environ.setdefault("AMRML_RUNNER", _engine)
 
 from amrml.config import load_config
 

@@ -21,6 +21,7 @@ from __future__ import annotations
 import json
 import pathlib
 import re
+import sys
 
 import pytest
 
@@ -168,4 +169,30 @@ def test_python_pin_is_honest_about_the_recorded_interpreter() -> None:
         "environment.yml pins a Python that is not the recorded one and no "
         "longer explains the gap. Say which interpreter the runs used and why "
         "the env cannot have it."
+    )
+
+
+def test_the_record_names_the_engine_and_the_entry_point(monkeypatch) -> None:
+    """The gap this closes cost a session's work to reconstruct by elimination.
+
+    The first four runs recorded their analysis versions and their interpreter
+    but not the engine, so answering "which Snakemake made these?" meant
+    arguing from `python: 3.13.9` plus the fact that snakemake 8.30.0 caps
+    Python below 3.13 — enough to rule 8.30.0 out, not enough to say what it
+    was. Both fields are needed and neither substitutes for the other:
+    `version_snakemake` describes the interpreter the stage ran under and is
+    present even when Snakemake did not drive the run, while `runner` is the
+    only field that says which entry point did.
+    """
+    sys.path.insert(0, str(ROOT / "src"))
+    from amrml.report import environment_record
+
+    monkeypatch.setenv("AMRML_RUNNER", "snakemake 8.30.0")
+    record = environment_record()
+    assert record["runner"] == "snakemake 8.30.0"
+    assert record["version_snakemake"]
+
+    monkeypatch.delenv("AMRML_RUNNER", raising=False)
+    assert environment_record()["runner"] == "unknown", (
+        "a stage invoked by hand must say so rather than inherit a claim"
     )
