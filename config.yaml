@@ -31,9 +31,19 @@ annotate:
   # bakta_db: /path/to/bakta/db     # required when tool == bakta
   threads: 8
   amr:
+    # Which curated-determinant caller runs. `amrfinder` keeps the two booleans
+    # below; `tbprofiler` ignores them and runs TB-Profiler instead, because
+    # AMRFinderPlus has no Mycobacterium organism (`amrfinder -l` lists 32 and
+    # none of them is one), so on TB it returns point mutations against the
+    # wrong reference or nothing at all.
+    tool: amrfinder         # amrfinder | tbprofiler
     amrfinder: true
     rgi: false              # slower; enable for CARD-based mechanism calls
     organism: Klebsiella_pneumoniae
+    # tbprofiler only. `dr_variants` are the WHO-catalogue hits; the rest are
+    # every other variant in the candidate genes, mostly synonymous, and they
+    # do not belong in the set the k-mer model is scored against.
+    tbprofiler_other_variants: false
 
 features:
   types: [gene_pa, kmer, amr_gene, mutation_burden]

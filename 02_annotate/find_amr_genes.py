@@ -24,8 +24,10 @@ from amrml.annotate import (
     combine_hits,
     parse_amrfinder,
     parse_rgi,
+    parse_tbprofiler,
     run_amrfinder,
     run_rgi,
+    run_tbprofiler,
     scan_markers,
 )
 from amrml.config import load_config
@@ -63,6 +65,22 @@ def main(argv: list[str] | None = None) -> int:
                 fetch_dir / "reference" / "amr_markers.fasta",
                 genome_id,
                 tool="marker-scan",
+            )
+        )
+    elif config.get("annotate.amr.tool", "amrfinder") == "tbprofiler":
+        results = run_tbprofiler(
+            fasta,
+            workdir / "tbprofiler",
+            genome_id,
+            threads=threads,
+        )
+        frames.append(
+            parse_tbprofiler(
+                results,
+                genome_id,
+                include_other_variants=config.get(
+                    "annotate.amr.tbprofiler_other_variants", False
+                ),
             )
         )
     else:

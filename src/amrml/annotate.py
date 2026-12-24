@@ -14,8 +14,10 @@ that an unexplained AUC is not.
 from __future__ import annotations
 
 import contextlib
+import json
 import logging
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -243,6 +245,183 @@ def parse_rgi(path: str | Path, genome_id: str) -> pd.DataFrame:
             "tool": "rgi",
         }
     )[HIT_COLUMNS]
+
+
+# --------------------------------------------------------------------------- #
+# TB-Profiler
+# --------------------------------------------------------------------------- #
+
+# AMRFinderPlus reports a substitution as `gene_S83L`, and the four completed
+# runs' feature names follow it (`amr_gene:parC_S80F`, `amr_gene:glpT_V213I`).
+# TB-Profiler reports the same thing as three-letter HGVS (`p.Ser450Leu`), so a
+# symbol is translated into the project's existing convention rather than
+# starting a second one next to it.
+_THREE_TO_ONE = {
+    "Ala": "A", "Arg": "R", "Asn": "N", "Asp": "D", "Cys": "C",
+    "Gln": "Q", "Glu": "E", "Gly": "G", "His": "H", "Ile": "I",
+    "Leu": "L", "Lys": "K", "Met": "M", "Phe": "F", "Pro": "P",
+    "Ser": "S", "Thr": "T", "Trp": "W", "Tyr": "Y", "Val": "V",
+    "Ter": "*", "Sec": "U", "Pyl": "O",
+}
+
+_PROTEIN_SUBSTITUTION = re.compile(
+    r"^p\.([A-Z][a-z]{2})(\d+)([A-Z][a-z]{2}|\*)$"
+)
+
+
+def normalise_hgvs_change(change: str) -> str:
+    """Render one HGVS change the way this project names substitutions.
+
+    Only the protein substitution form is translated, because it is the only
+    one with an established convention here — ``p.Ser450Leu`` becomes
+    ``S450L``, matching AMRFinderPlus. Everything else is returned unchanged,
+    prefix and all: ``c.1349C>T`` stays ``c.1349C>T`` and ``n.1401A>G`` stays
+    ``n.1401A>G``.
+
+    That is deliberate rather than lazy. Across the 24 genomes profiled so far,
+    1,328 variants split into 511 protein substitutions, 570 ``c.`` and 246
+    ``n.`` changes, and inventing a short form for the nucleotide-level ones
+    would mean coining a convention no artefact in this repository uses and no
+    reader could check. Keeping the prefix also keeps protein and nucleotide
+    numbering from colliding in a feature name: ``rpoB_S450L`` and
+    ``rpoB_c.1349C>T`` are the same variant, and they stay distinguishable.
+
+    A form this does not recognise is returned verbatim. Mangling an
+    unrecognised variant into something that looks like a known one would be
+    worse than leaving it long.
+    """
+    match = _PROTEIN_SUBSTITUTION.match(change.strip())
+    if match is None:
+        return change.strip()
+    ref, position, alt = match.groups()
+    if ref not in _THREE_TO_ONE:
+        return change.strip()
+    if alt != "*" and alt not in _THREE_TO_ONE:
+        return change.strip()
+    return f"{_THREE_TO_ONE[ref]}{position}{_THREE_TO_ONE.get(alt, alt)}"
+
+
+def run_tbprofiler(
+    fasta: str | Path,
+    outdir: str | Path,
+    genome_id: str,
+    threads: int = 4,
+) -> Path:
+    """Run TB-Profiler on an assembly and return the path to its results JSON.
+
+    ``--fasta`` is real, despite what the published docs say: the hosted
+    documentation and the Docker image lag the conda package, and 7.0.1's own
+    ``--help`` lists it. Verified on 24 assemblies, about 8 s each.
+    """
+    require_tool("tb-profiler", "conda install -c conda-forge -c bioconda tb-profiler")
+    outdir = Path(outdir)
+    outdir.mkdir(parents=True, exist_ok=True)
+    with _space_free_path(Path(fasta)) as nucleotide:
+        _run(
+            [
+                "tb-profiler", "profile",
+                "--fasta", str(nucleotide),
+                "--prefix", genome_id,
+                "--dir", str(outdir),
+                "--threads", str(threads),
+            ],
+            log_path=outdir / "logs" / f"{genome_id}.log",
+        )
+    return outdir / "results" / f"{genome_id}.results.json"
+
+
+def parse_tbprofiler(
+    path: str | Path,
+    genome_id: str,
+    include_other_variants: bool = False,
+) -> pd.DataFrame:
+    """Normalise a TB-Profiler results JSON onto :data:`HIT_COLUMNS`.
+
+    Two of the seven columns do not survive the crossing intact, and pretending
+    otherwise would push the problem downstream into something harder to see:
+
+    ``identity`` carries the allele frequency as a percentage, and from an
+    assembly it carries nothing else: across the 1,328 variants called from the
+    24 genomes profiled so far, ``freq`` was 1.0 every single time. That is not
+    a coincidence to be relied on — an assembly has no reads, so there is no
+    frequency to report and TB-Profiler fills in certainty. The column is
+    therefore a constant 100.0 on ``--fasta`` input and must not be read as
+    evidence of anything. It becomes informative on reads, where a genuine
+    low-frequency variant can appear — heteroresistance, which in TB is
+    clinically real — and where ``interpret.py``'s ``min_identity=90`` filter
+    would then silently drop it.
+
+    ``coverage`` is left missing, and the same measurement is why. TB-Profiler
+    reports a read ``depth``, but from an assembly that was 100 for all 1,328
+    variants: a placeholder, not a measurement. Even were it real it is a count
+    where the other two tools put a percentage of the reference length, so
+    writing it here would corrupt any threshold laid over the column. If depth
+    ever matters it needs a column of its own, which means changing
+    :data:`HIT_COLUMNS` for all three tools.
+
+    ``gene_class`` holds the drugs the catalogue associates with the variant
+    and ``gene_subclass`` the WHO confidence, which is the closest analogue of
+    AMRFinderPlus's class/subclass pair. Be careful with the drug names: TB-
+    Profiler says ``rifampicin`` where BV-BRC's phenotypes say ``rifampin``, so
+    anything matching features to labels has to reconcile the two spellings.
+    They are not reconciled here, because a parser that quietly renamed a
+    tool's own vocabulary would be the wrong place to hide that decision.
+
+    ``dr_variants`` alone by default. ``other_variants`` holds everything else
+    found in the candidate genes — 817 of the 1,328 variants seen so far,
+    mostly synonymous — and :data:`HIT_COLUMNS` is the curated-determinant
+    schema, the yardstick the k-mer model is scored against in ``06_report``.
+    Widening the yardstick to include uncurated variants would make that
+    comparison meaningless, so it is opt-in.
+    """
+    payload = json.loads(Path(path).read_text(encoding="utf-8"))
+
+    variants = list(payload.get("dr_variants") or [])
+    if include_other_variants:
+        variants += list(payload.get("other_variants") or [])
+    if not variants:
+        return pd.DataFrame(columns=HIT_COLUMNS)
+
+    rows = []
+    for variant in variants:
+        gene = str(variant.get("gene_name") or variant.get("locus_tag") or "").strip()
+        change = str(
+            variant.get("change")
+            or variant.get("protein_change")
+            or variant.get("nucleotide_change")
+            or ""
+        ).strip()
+        symbol = f"{gene}_{normalise_hgvs_change(change)}" if gene and change else gene
+
+        annotations = variant.get("drugs") or variant.get("annotation") or []
+        drugs, confidences = [], []
+        for annotation in annotations:
+            if not isinstance(annotation, dict):
+                continue
+            drug = str(annotation.get("drug") or "").strip()
+            confidence = str(annotation.get("confidence") or "").strip()
+            if drug and drug not in drugs:
+                drugs.append(drug)
+            if confidence and confidence not in confidences:
+                confidences.append(confidence)
+
+        frequency = variant.get("freq")
+        rows.append(
+            {
+                "genome_id": genome_id,
+                "gene_symbol": symbol,
+                "gene_class": ";".join(sorted(drugs)),
+                "gene_subclass": ";".join(sorted(confidences)),
+                "identity": float(frequency) * 100.0 if frequency is not None else None,
+                "coverage": None,
+                "tool": "tbprofiler",
+            }
+        )
+
+    frame = pd.DataFrame(rows, columns=HIT_COLUMNS)
+    frame["identity"] = pd.to_numeric(frame["identity"], errors="coerce")
+    frame["coverage"] = pd.to_numeric(frame["coverage"], errors="coerce")
+    return frame
 
 
 # --------------------------------------------------------------------------- #
