@@ -5,26 +5,37 @@
 # The test profile needs none of the bioconda packages: `pip install -e .`
 # plus the Python dependencies is enough to run `--profile test`.
 #
-# The versions below are pinned, not lower-bounded, because the four completed
-# runs' stack stopped existing once the venv it lived in was deleted, and
-# nothing in the test suite can tell one stack from another: the 185 tests read
+# The versions below are pinned, not lower-bounded, because the environment the
+# four completed runs lived in stopped existing once its venv was deleted, and
+# nothing in the test suite can tell one stack from another: the 201 tests read
 # artifact numbers, they never refit a model. An unpinned install resolved to
 # Snakemake 9.27.2 under Python 3.14 - a major engine change under the pipeline
 # that produced every result in BENCHMARK.md.
 #
+# The environment is gone; the record is not. `report.environment_record()`
+# stamps `version_numpy`, `version_pandas`, `version_sklearn`, `version_scipy`
+# and `version_matplotlib` into every report, so the analysis pins below are
+# read from the runs' own `metrics.json` - all four agree exactly - and not
+# reconstructed from what conda happens to serve today. `constraints.txt`
+# carries the same five for the pip path, CI installs with it, and
+# `tests/test_pins_agree.py` fails if the artifacts, this file and that one
+# ever drift apart.
+#
 # Measured on osx-arm64, 2026-12-24. The pipeline and analysis pins below are
 # the versions an environment built this way actually resolves to, verified by
 # a solve of this file; in that environment
-# `snakemake --profile workflow/profiles/test` runs 130/130 steps and all 185
+# `snakemake --profile workflow/profiles/test` runs 130/130 steps and all 201
 # tests pass under its own interpreter. `Snakefile` sets `PY = sys.executable`,
 # so whichever interpreter runs Snakemake runs every pipeline script too -
 # which is why the analysis packages have to be pinned here and not elsewhere.
 #
 # Two honest gaps in the pin:
 #
-#   * Python. The four runs ran on 3.13; `snakemake=8.30.0` caps Python below
-#     that, so 3.12 is as close as this pin can get. `conda create python=3.13
-#     snakemake=8.30.0` is unsatisfiable.
+#   * Python, and it is the wider gap of the two. The reports record
+#     `python: 3.13.9`. `snakemake=8.30.0` caps Python below 3.13, so 3.12 is
+#     as close as this pin can get - `conda create python=3.13
+#     snakemake=8.30.0` is unsatisfiable. The same arithmetic says Snakemake
+#     8.30.0 cannot be what produced these reports: see the pipeline pin below.
 #   * pandas. conda-forge builds 3.1.2 only against a Python 3.14 release
 #     candidate, so it cannot be a conda dependency here; it is installed from
 #     PyPI below, where a cp312 wheel exists. `conda list` reports it as
@@ -36,7 +47,15 @@ channels:
 dependencies:
   - python=3.12
 
-  # Pipeline. Pinned to the version that produced every run so far.
+  # Pipeline. This pin is for *this environment*, not a reproduction of the
+  # runs - do not read it as one. Installing tb-profiler alongside drags
+  # ncbi-amrfinderplus 4.2.22 down to 4.2.7 and mash to a different build, and
+  # a bare `snakemake` wants Python 3.14; 8.30.0 is the version that holds the
+  # rest of this file still. What the four runs used is unknown and
+  # unrecoverable: the reports record Python 3.13.9, which 8.30.0 does not
+  # support, so they ran either Snakemake 9.x or `scripts/run_pipeline.py`
+  # directly. `environment_record()` records no Snakemake version - worth
+  # fixing before the next run, so this stops being a guess.
   - snakemake=8.30.0
   - pyyaml=6.0.5
 

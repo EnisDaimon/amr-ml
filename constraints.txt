@@ -1,0 +1,37 @@
+# The stack the four completed runs were made with — pip constraints.
+#
+# This file is not a wish. Every version in the first block is read from
+# `version_*` in the runs' own `metrics.json`, which `report.environment_record()`
+# stamps into every report. All four agree exactly:
+#
+#   docs/pilot-report/metrics.json        (K. pneumoniae, git cfadd82)
+#   docs/ecoli-report/metrics.json        (E. coli,       git 5f78dd8)
+#   docs/pseudomonas-report/metrics.json  (P. aeruginosa, git 94bb48e)
+#   docs/aureus-report/metrics.json       (S. aureus,     git 410baf8)
+#
+# `tests/test_pins_agree.py` re-reads those four files and fails if this file,
+# `environment.yml` or the artifacts ever drift apart. Do not edit a version
+# here by hand to make a test pass — the artifacts are the record, not this file.
+#
+# Use it with:  pip install -e ".[dev,workflow]" -c constraints.txt
+numpy==2.5.5
+pandas==3.1.2
+scipy==1.18.1
+scikit-learn==1.10.0
+matplotlib==3.11.2
+
+# Deliberately NOT pinned, and the reason matters:
+#
+#   * pyyaml, tabulate — `environment_record()` never recorded them, so there is
+#     no evidence of which version the four runs used. Pinning a guess here
+#     would dress a guess as a record. `environment.yml` carries the versions
+#     conda resolves today; that is a current fact, not a historical one.
+#
+#   * snakemake — same, and worse. The reports record `python: 3.13.9`, and
+#     `Snakefile` sets `PY = sys.executable`, so the interpreter that ran
+#     Snakemake is the one that ran every stage script. snakemake 8.30.0 caps
+#     Python below 3.13 and therefore CANNOT be what produced these reports;
+#     the runs used either Snakemake 9.x or `scripts/run_pipeline.py` directly.
+#     The `snakemake=8.30.0` pin in `environment.yml` is a pin for *this
+#     machine's* conda environment — it keeps `conda` from dragging
+#     ncbi-amrfinderplus 4.2.22 down to 4.2.7 — not a reproduction of the runs.

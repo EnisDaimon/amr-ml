@@ -22,6 +22,13 @@ jobs:
       - run: ruff check .
 
   test:
+    # Floating on purpose: no constraints file here, so this job installs
+    # whatever the index serves today and is the early warning for upstream
+    # breakage. It is NOT a reproducibility check — in the run that introduced
+    # the `pinned` job below, this matrix was resolving two different stacks
+    # (3.10 got pandas 2.3.3 / sklearn 1.7.2, 3.12 got pandas 3.1.2 /
+    # sklearn 1.10.0) and passing on both. The suite cannot tell them apart,
+    # which is useful to know and is why `pinned` exists.
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -36,6 +43,69 @@ jobs:
       - run: pip install -e ".[dev]"
       - name: Unit tests
         run: pytest -m "not slow" --cov=amrml --cov-report=term-missing
+
+  pinned:
+    # The stack the four committed runs were actually made with, read from
+    # their own `metrics.json`. Until this job existed, `environment.yml` was
+    # the only place a pin lived and nothing exercised it: the conda path it
+    # describes is one CI never takes. Python is 3.13 because that is the
+    # interpreter the reports record, and `Snakefile` sets `PY = sys.executable`,
+    # so the interpreter is part of the result.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -e ".[dev,workflow]" -c constraints.txt
+
+      - name: The constraints actually took effect
+        # `-c` is silent when a name does not match, so assert against the
+        # artefacts rather than trusting that pip honoured the file.
+        run: |
+          python - <<'PY'
+          import json
+          import importlib
+          recorded = json.load(open("docs/aureus-report/metrics.json"))
+          def find(node):
+              if isinstance(node, dict):
+                  for key, value in node.items():
+                      if key.startswith("version_") and isinstance(value, str):
+                          yield key[len("version_"):], value
+                      else:
+                          yield from find(value)
+              elif isinstance(node, list):
+                  for item in node:
+                      yield from find(item)
+          wanted = dict(find(recorded))
+          bad = []
+          for module, version in sorted(wanted.items()):
+              got = importlib.import_module(module).__version__
+              print(f"{module}: installed {got}, recorded {version}")
+              if got != version:
+                  bad.append(f"{module} installed {got}, runs recorded {version}")
+          if bad:
+              raise SystemExit("constraints.txt did not pin the recorded stack:\n  " + "\n  ".join(bad))
+          PY
+
+      - name: Full suite on the pinned stack
+        run: pytest --cov=amrml --cov-report=term-missing
+
+      - name: End-to-end run on the pinned stack
+        run: snakemake --profile workflow/profiles/test
+
+      - name: The report exists and names a run directory
+        run: |
+          test -f results/test/latest/report.md
+          test -s results/test/latest/figures/roc.png
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pinned-stack-report
+          path: results/test/
+          retention-days: 14
 
   pipeline:
     # The end-to-end run: simulated genomes, every stage, both CV schemes.
