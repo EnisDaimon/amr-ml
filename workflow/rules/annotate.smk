@@ -2,6 +2,21 @@
 #
 # AMR detection is one rule per genome so that Snakemake can fan it across
 # cores and resume after a failure partway through the collection.
+#
+# `rule amr_genes_one` deliberately has no `conda:` directive. AMRFinderPlus is
+# expected on PATH, because its database lives in the base prefix
+# (`<conda base>/share/amrfinderplus/data/<version>`) and `conda activate`
+# moves CONDA_PREFIX, at which point the tool reports no database at all. The
+# working invocation is to prepend the env's bin instead:
+#
+#   PATH="$(conda info --base)/envs/amr-ml/bin:$PATH" snakemake ...
+#
+# `workflow/envs/amr.yaml` used to sit next to this file declaring
+# `ncbi-amrfinderplus>=3.12` and `rgi>=6.0` as though that were how annotation
+# got its tools. Nothing referenced it, its lower bound contradicted the
+# `=4.2.22` pin in `environment.yml`, and reading it gave the opposite
+# impression of how this rule actually works, so it was removed. Only the
+# pangenome and unitig rules below use managed conda environments.
 
 
 rule amr_genes_one:

@@ -50,6 +50,14 @@ features:
     max_count: 4
     groups:
       # The quinolone-resistance-determining region, counted as one unit.
+      #
+      # Careful: a group whose members collapse to one column is dropped as a
+      # duplicate, and then nothing downstream names `qrdr`. That is how the
+      # S. aureus ablation came to remove 7 features instead of 25 — the group
+      # duplicated `gyrA`, was dropped, and `interpret.ablation.burden_groups`
+      # still said `qrdr`. If you configure a group here, list BOTH the group
+      # name and its member genes wherever a burden feature is named by hand;
+      # `config.aureus.yaml` shows the shape.
       qrdr: [gyrA, parC, parE]
   pangenome:
     tool: panaroo           # panaroo | roary
@@ -70,7 +78,15 @@ features:
 population:
   # Lineage clusters define the groups that phylogeny-aware CV folds respect.
   sketch_k: 21
-  sketch_size: 1000
+  # 2000, not 1000. Every run this project has published used 2000 — the five
+  # species configs all set it, and `sketch_size` is stamped into each report,
+  # so this is read from the artefacts rather than chosen. The old default of
+  # 1000 had never been used by anything, and a smaller sketch underestimates
+  # Mash distance at the distances that matter here (measured on M. tuberculosis:
+  # ~17% low against 2000), which would silently merge lineages that the
+  # grouped CV folds are supposed to keep apart. `tests/test_config.py` ties
+  # this to the artefacts. The test profile overrides it to 400 on purpose.
+  sketch_size: 2000
   linkage: average
   # Mash distance at which two genomes count as the same lineage. 0.005 is
   # about 99.5% ANI, roughly clonal-complex level, and is the right order for

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+
 import pytest
 import yaml
 
@@ -67,3 +69,59 @@ def test_repository_configs_load(repo_root):
     # Inherited through `extends` rather than restated:
     assert test.get("data.antibiotic") == base.get("data.antibiotic")
     assert test.get("interpret.known_genes") == base.get("interpret.known_genes")
+
+
+def _sketch_sizes(payload: object) -> list[int]:
+    """Every `sketch_size` in a report, however deeply it is nested."""
+    found: list[int] = []
+    if isinstance(payload, dict):
+        for key, value in payload.items():
+            if key == "sketch_size" and isinstance(value, int):
+                found.append(value)
+            else:
+                found.extend(_sketch_sizes(value))
+    elif isinstance(payload, list):
+        for item in payload:
+            found.extend(_sketch_sizes(item))
+    return found
+
+
+def test_base_sketch_size_matches_the_published_runs(repo_root):
+    """A default nothing has ever used is a trap for the next species config.
+
+    `sketch_size` is stamped into every report, so the value the published runs
+    used is on record rather than a matter of taste. The base config's default
+    was 1000 while all five species configs set 2000 — meaning a new config
+    derived from the base would silently sketch at a size no published result
+    was produced with, and a smaller sketch underestimates Mash distance, which
+    merges lineages the grouped folds exist to separate.
+
+    The test profile is excluded: it overrides to 400 deliberately, because 120
+    simulated genomes do not need, and should not pay for, a 2000-hash sketch.
+    """
+    reports = sorted(repo_root.glob("docs/*-report/metrics.json"))
+    assert reports, "no committed reports to read a sketch size from"
+
+    recorded = {
+        report.name: _sketch_sizes(json.loads(report.read_text()))
+        for report in reports
+    }
+    real = {size for sizes in recorded.values() for size in sizes if size != 400}
+    assert len(real) == 1, f"published runs disagree on sketch_size: {recorded}"
+    expected = real.pop()
+
+    base = load_config(repo_root / "config.yaml")
+    assert base.get("population.sketch_size") == expected, (
+        f"config.yaml defaults to {base.get('population.sketch_size')} but every "
+        f"published run used {expected}. A config derived from the base would "
+        "not reproduce them."
+    )
+
+    for config in sorted(repo_root.glob("config.*.yaml")):
+        if config.name == "config.test.yaml":
+            continue
+        loaded = load_config(config)
+        assert loaded.get("population.sketch_size") == expected, (
+            f"{config.name} sketches at {loaded.get('population.sketch_size')}, "
+            f"not {expected}"
+        )
