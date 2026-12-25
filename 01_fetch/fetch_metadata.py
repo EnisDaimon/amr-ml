@@ -24,6 +24,7 @@ from amrml.bvbrc import (
     harmonise_phenotypes,
 )
 from amrml.config import load_config
+from amrml.drugs import canonical_drug, resolve_synonyms
 from amrml.simulate import SimulationSpec, simulate_collection
 
 LOGGER = logging.getLogger("01_fetch")
@@ -40,6 +41,7 @@ def main(argv: list[str] | None = None) -> int:
     outdir = pathlib.Path(args.outdir) if args.outdir else config.stage_dir("01_fetch")
     outdir.mkdir(parents=True, exist_ok=True)
     antibiotic = config.antibiotic
+    synonyms = resolve_synonyms(config.get("data.drug_synonyms", None))
 
     source = config.get("data.source", "bvbrc")
     if source == "simulated":
@@ -60,6 +62,20 @@ def main(argv: list[str] | None = None) -> int:
         phenotypes = pd.read_csv(outdir / "phenotypes.tsv", sep="\t", dtype={"genome_id": str})
     else:
         taxon_id = int(config.require("data.taxon_id"))
+        # One visible place where the vocabularies meet. The annotation tools
+        # and the phenotype database do not spell every drug the same way —
+        # TB-Profiler says `rifampicin` where BV-BRC stores `rifampin`, which
+        # matches 0 rows against 151,630 — so the name is canonicalised once,
+        # here, and said out loud rather than reconciled quietly further down.
+        canonical = canonical_drug(antibiotic, synonyms)
+        if canonical != antibiotic.lower():
+            LOGGER.info(
+                "drug name %r is recorded in BV-BRC as %r; querying and "
+                "labelling under the latter",
+                antibiotic,
+                canonical,
+            )
+        antibiotic = canonical
         LOGGER.info("querying BV-BRC for taxon %d", taxon_id)
         # Phenotypes first: they define which genomes are worth having at all.
         # The limit has to clear the species' full phenotype count or the
@@ -73,7 +89,7 @@ def main(argv: list[str] | None = None) -> int:
         )
         phenotypes.to_csv(outdir / "phenotypes.tsv", sep="\t", index=False)
 
-    labels = harmonise_phenotypes(phenotypes, antibiotic)
+    labels = harmonise_phenotypes(phenotypes, antibiotic, synonyms)
     minimum = int(config.get("data.min_per_class", 0))
     counts = labels["label"].value_counts().to_dict()
     LOGGER.info("labels for %s: %s", antibiotic, counts)

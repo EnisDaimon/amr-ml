@@ -20,10 +20,12 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from collections.abc import Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
 
 import pandas as pd
+
+from .drugs import canonical_drug
 
 LOGGER = logging.getLogger(__name__)
 
@@ -224,6 +226,47 @@ def fetch_metadata_for_genomes(genome_ids: Sequence[str], batch_size: int = 150)
     return pd.concat(frames, ignore_index=True)
 
 
+def _antibiotic_rql_value(antibiotic: str) -> str:
+    """Build the RQL value for an antibiotic name, working around a quirk.
+
+    ``eq(antibiotic,<name>)`` does not match a stored value containing a space,
+    however the space is encoded. Measured against the live API on 2026-12-26
+    for ``taxon_id 1773``:
+
+        eq(antibiotic,para-aminosalicylic%20acid)  ->      0 rows
+        eq(antibiotic,*aminosalicylic*)            -> 91,318 rows
+        keyword(aminosalicylic)                    -> 91,318 rows
+
+    and the stored value is plain ASCII — hyphen 0x2d, space 0x20 — so this is
+    the API's parsing, not a data problem and not an encoding we got wrong.
+    Every single-word name matches ``eq`` exactly, which is why this went
+    unnoticed: the four completed runs were all on single-word drugs.
+
+    Left alone, a run on any multi-word drug fetches **zero rows and raises
+    nothing** — the quietest possible failure, and one that looks exactly like
+    a drug nobody has phenotyped.
+
+    So a multi-word name is sent as a wildcard instead. That can match more
+    than it should (``*acid*`` would), which is safe here only because
+    :func:`harmonise_phenotypes` filters on the exact name afterwards; the
+    wildcard widens the fetch, never the labelled set. Single-word names keep
+    the exact ``eq``, since a wildcard would over-match far worse: ``*rifampin*``
+    is fine but ``*ofloxacin*`` would sweep in levofloxacin, moxifloxacin and
+    ciprofloxacin, which are different drugs.
+    """
+    quoted = urllib.parse.quote(antibiotic)
+    if " " not in antibiotic and "%20" not in quoted:
+        return quoted
+    longest = max(antibiotic.split(), key=len)
+    LOGGER.info(
+        "%r contains a space, which RQL eq() cannot match; querying for *%s* "
+        "and filtering exactly afterwards",
+        antibiotic,
+        longest,
+    )
+    return f"*{urllib.parse.quote(longest)}*"
+
+
 def fetch_amr_phenotypes(
     taxon_id: int, antibiotic: str | None = None, limit: int = 1_000_000
 ) -> pd.DataFrame:
@@ -236,21 +279,38 @@ def fetch_amr_phenotypes(
     """
     clauses = [f"eq(taxon_id,{taxon_id})"]
     if antibiotic:
-        clauses.append(f"eq(antibiotic,{urllib.parse.quote(antibiotic)})")
+        clauses.append(f"eq(antibiotic,{_antibiotic_rql_value(antibiotic)})")
     rql = f"and({','.join(clauses)})" if len(clauses) > 1 else clauses[0]
     return _query("genome_amr", rql, AMR_FIELDS, limit)
 
 
-def harmonise_phenotypes(frame: pd.DataFrame, antibiotic: str) -> pd.DataFrame:
+def harmonise_phenotypes(
+    frame: pd.DataFrame,
+    antibiotic: str,
+    synonyms: Mapping[str, Iterable[str]] | None = None,
+) -> pd.DataFrame:
     """Reduce raw AMR rows to one binary label per genome.
 
     Genomes with contradictory measurements for the same antibiotic are dropped
     outright; a coin flip between ``R`` and ``S`` is not a label.
+
+    Rows are selected by :func:`amrml.drugs.same_drug`, not by string equality,
+    so a config naming TB-Profiler's ``rifampicin`` still finds BV-BRC's
+    ``rifampin`` rows. The reconciliation is a table lookup and never a fuzzy
+    match — ``rifabutin`` and ``rifapentine`` are different molecules with
+    100,782 and 0 rows here respectively, and merging any of them would relabel
+    genomes silently. The ``antibiotic`` column of the result carries the
+    canonical name, so what is written to disk says which drug these labels
+    are for in one vocabulary.
     """
     if frame.empty:
         return pd.DataFrame(columns=["genome_id", "antibiotic", "label"])
 
-    subset = frame[frame["antibiotic"].str.lower() == antibiotic.lower()].copy()
+    wanted = canonical_drug(antibiotic, synonyms)
+    matches = frame["antibiotic"].fillna("").map(
+        lambda name: canonical_drug(name, synonyms) == wanted
+    )
+    subset = frame[matches].copy()
     subset["label"] = (
         subset["resistant_phenotype"].fillna("").str.strip().str.lower().map(PHENOTYPE_MAP)
     )
@@ -268,7 +328,7 @@ def harmonise_phenotypes(frame: pd.DataFrame, antibiotic: str) -> pd.DataFrame:
     return (
         subset.groupby("genome_id", as_index=False)
         .agg(label=("label", "first"))
-        .assign(antibiotic=antibiotic)[["genome_id", "antibiotic", "label"]]
+        .assign(antibiotic=wanted)[["genome_id", "antibiotic", "label"]]
     )
 
 

@@ -7,7 +7,7 @@
 #
 # The versions below are pinned, not lower-bounded, because the environment the
 # four completed runs lived in stopped existing once its venv was deleted, and
-# nothing in the test suite can tell one stack from another: the 228 tests read
+# nothing in the test suite can tell one stack from another: the 251 tests read
 # artifact numbers, they never refit a model. An unpinned install resolved to
 # Snakemake 9.27.2 under Python 3.14 - a major engine change under the pipeline
 # that produced every result in BENCHMARK.md.
@@ -24,7 +24,7 @@
 # Measured on osx-arm64, 2026-12-24. The pipeline and analysis pins below are
 # the versions an environment built this way actually resolves to, verified by
 # a solve of this file; in that environment
-# `snakemake --profile workflow/profiles/test` runs 130/130 steps and all 228
+# `snakemake --profile workflow/profiles/test` runs 130/130 steps and all 251
 # tests pass under its own interpreter. `Snakefile` sets `PY = sys.executable`,
 # so whichever interpreter runs Snakemake runs every pipeline script too -
 # which is why the analysis packages have to be pinned here and not elsewhere.

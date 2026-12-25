@@ -13,6 +13,18 @@ data:
   species: Klebsiella pneumoniae
   taxon_id: 573           # K. pneumoniae; 562 for E. coli
   antibiotic: ciprofloxacin
+
+  # Spellings of the same molecule, canonical name first. Merged over the
+  # built-in table in `src/amrml/drugs.py`, which already carries
+  # rifampin/rifampicin and prothionamide/protionamide. Declared here so that
+  # the mapping a run used is recorded beside its results rather than only in
+  # that file's history.
+  #
+  # Only ever list names for the SAME drug. `rifampin`, `rifabutin` and
+  # `rifapentine` are three molecules; `ofloxacin`, `levofloxacin`,
+  # `moxifloxacin` and `ciprofloxacin` are four. Merging any of them relabels
+  # genomes and raises nothing.
+  drug_synonyms: {}
   max_genomes: 5000
   # Refuse to run on a collection too small or too imbalanced to learn from.
   min_per_class: 100

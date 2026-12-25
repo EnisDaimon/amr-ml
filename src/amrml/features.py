@@ -11,6 +11,7 @@ import pandas as pd
 from scipy import sparse
 
 from .annotate import scan_markers
+from .drugs import canonical_drug
 from .matrices import FeatureMatrix
 
 LOGGER = logging.getLogger(__name__)
@@ -238,7 +239,14 @@ def load_labels(path: str | Path, antibiotic: str | None = None) -> pd.Series:
     """Read a label table into a ``genome_id -> {0,1}`` series."""
     frame = pd.read_csv(path, sep="\t", dtype={"genome_id": str})
     if antibiotic is not None and "antibiotic" in frame.columns:
-        frame = frame[frame["antibiotic"].str.lower() == antibiotic.lower()]
+        # Canonical, not literal: `labels.tsv` is written with the canonical
+        # spelling by `harmonise_phenotypes`, so a config naming a synonym
+        # would otherwise filter every row away and hand the model an empty
+        # label set.
+        wanted = canonical_drug(antibiotic)
+        frame = frame[
+            frame["antibiotic"].fillna("").map(lambda n: canonical_drug(n) == wanted)
+        ]
     if "label" not in frame.columns:
         raise ValueError(f"{path} has no 'label' column")
     return frame.set_index("genome_id")["label"].astype(int)
