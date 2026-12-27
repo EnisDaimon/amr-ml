@@ -476,6 +476,151 @@ ama "12/12" diye anılmamalı.
 ## Ölçülmeyenler
 
 - JSON şemasının `schema_version` 1.0.0 dışındaki sürümlerde nasıl değiştiği.
-- Tam koleksiyonda *M. tuberculosis* dışı MTBC üyelerinin oranı.
-- Soy çağrısının kaç genomda boş döndüğü (24'te 1, ama bu örneklem değil).
+- ~~Tam koleksiyonda *M. tuberculosis* dışı MTBC üyelerinin oranı.~~ **Ek 4'te
+  ölçüldü:** metadataya göre %1,12, genotipe göre 300'de 2 — ve iki küme
+  örtüşmüyor.
+- ~~Soy çağrısının kaç genomda boş döndüğü (24'te 1, ama bu örneklem değil).~~
+  **Ek 4'te ölçüldü:** 300'de 2 (%0,67), ve ikisi de mevcut QC eşiklerinden
+  zaten düşüyor.
 - `--db who_v3` dışındaki panellerin ne verdiği.
+
+---
+
+# Ek 4: Koleksiyonun bileşimi ve soy çağrısı boşluğu ölçüldü
+
+*2026-12-26/27. Yukarıdaki "Ölçülmeyenler" listesinin ilk iki maddesi.*
+Betikler: `scripts/tb-labels/mtbc.py` (metadata) ve
+`scripts/tb-labels/lineage_sample.py` (genotip).
+
+İki soru vardı: tam koleksiyonda *M. tuberculosis* dışı MTBC üyelerinin oranı ne,
+ve soy çağrısı kaç genomda boş dönüyor. İkisinin de cevabı 24 genomdan
+çıkarılamazdı — 24'te 1 için güven aralığı kabaca %0,1–21.
+
+## 1. `species` sütunu bu soruyu cevaplamıyor
+
+46.598 genomun **hepsinde** `species` = "Mycobacterium tuberculosis". Tek değerli,
+yani sıfır bilgi. Bu sütuna bakıp "koleksiyon tek tür" demek, lineage sorgusunun
+kendi çıktısını kanıt sanmak olurdu.
+
+Varyasyon `taxon_id`'de: **1.765 ayrı taxon**. `mtbc.py` bunların her birini
+BV-BRC'nin `taxonomy` çekirdeğine sorup kayıtlı soyağacını okuyor ve 1773'ün
+altındaki hangi çocuktan geçtiğini raporluyor. Ad üzerinden desen eşleştirme ya da
+elle tutulan bir MTBC taxon listesi yok; üyelik kararı veritabanının kendi
+kaydından geliyor.
+
+| genomun taxonu neyin altında | genom | % |
+|---|---|---|
+| doğrudan tür düğümünde | 44.335 | 95,14 |
+| *M. tuberculosis*'in bir **suşunun** altında | 1.737 | 3,73 |
+| biotype: variant **bovis** | 464 | 1,00 |
+| biotype: variant **africanum** | 36 | 0,08 |
+| biotype: variant **microti** | 10 | 0,02 |
+| biotype: variant **caprae** | 8 | 0,02 |
+| subspecies: subsp. *tuberculosis* | 5 | 0,01 |
+| biotype: variant **pinnipedii** | 3 | 0,01 |
+
+**Metadataya göre 521 genom (%1,12)** *M. tuberculosis sensu stricto* değil.
+
+Buradaki tuzak: 1773 **dışındaki** 2.263 genomu "başka tür" saymak. O 1.764
+taxid'in neredeyse tamamı *M. tuberculosis*'in **suş** düğümleri (H37Rv, EAI
+serileri). Rank'e bakmadan sayan bir ölçüm %4,86 derdi — dört katı fazla.
+
+## 2. Ama %1,12 bir taban, cevap değil
+
+İki ölçüm bunu aşağıdan sınırlıyor.
+
+**`M. orygis` 1773'ün altında bile değil.** Soyağacı
+`...;Mycobacterium tuberculosis complex;Mycobacterium orygis` — kardeş düğüm.
+`eq(taxon_lineage_ids,1773)` sorgusu onu hiç getirmez. Tabloda görünmemesi
+doğanın değil **sorgunun** özelliği.
+
+**Yine de örneklemde çıkıyor.** Ek 3'teki 24 genomdan La3 (orygis) çağrısı alan
+`1733.3541`: BV-BRC'de `taxon_id` **1773**, tür düğümünde, adı düpedüz
+"Mycobacterium tuberculosis". Metadata ile genotip çelişiyor ve çelişkide **haksız
+olan metadata.** %1,12 yalnızca *etiketi* variant olanları sayıyor, *genotipi*
+variant olanları değil.
+
+(Bu arada `1733.` önekli genom kimlikleri de yanıltıcı: 1733 taxonu BV-BRC'de
+bambaşka bir şey — "uncultured bacterium". Ama bu genomların hepsi
+`genome_meta.tsv`'de ve `taxon_id`'leri 1773. Önek eski bir kimlik artığı, tür
+iddiası değil. Yani Ek 3'ün 24'lük partisi koleksiyonun geçerli bir örneklemi.)
+
+## 3. Soy çağrısı boşluğu: %0,67, ve tamamı zaten QC'den düşüyor
+
+Rifampin etiketli 44.442 genomdan tohumlanmış **300 genomluk** rastgele örneklem
+(`--seed 20261226`), her birine TB-Profiler 7.0.1 `--fasta`, ~10,5 sn/genom.
+
+| çağrı | genom |
+|---|---|
+| lineage4 (Euro-American) | 156 |
+| lineage2 (East-Asian) | 81 |
+| lineage3 (East-African-Indian) | 35 |
+| lineage1 (Indo-Oceanic) | 24 |
+| **boş** | **2** |
+| lineage6 (*M. africanum* West Africa 2) | 1 |
+| La1 (*M. bovis*) | 1 |
+
+**Boş çağrı oranı 2/300 = %0,67**, 24'teki %4,2'nin altıda biri. Ama asıl bulgu
+oran değil, *kimin* boş döndüğü:
+
+| | `1773.28014` | `1733.9120` | koleksiyon medyanı |
+|---|---|---|---|
+| kontig | **20.365** | **11.256** | 154 |
+| genom uzunluğu | **12.231.554** | **7.660.670** | 4.352.552 |
+| kontig N50 | **788** | **10.675** | 83.247 |
+| CheckM kontaminasyon | **%79,20** | **%52,87** | %0,36 |
+| `dr_variants` | 0 | 0 | — |
+
+12,2 Mb'lik bir "*M. tuberculosis*" genomu gerçeğin ~2,8 katı. Bunlar montaj
+değil, karışım. Ve CheckM bunu zaten biliyor.
+
+**Bu yüzden 4. adım için eksik değer politikası gerekmiyor.** `config.yaml`'daki
+mevcut eşikler (`max_contigs: 500`, `min_n50: 20000`, `max_contamination: 5.0`)
+bu iki genomu **üç ayrı kriterden** birden düşürüyor — TB-Profiler hiç
+çağrılmadan önce. Örneklemde:
+
+- QC'den geçen 260 genom → **boş çağrı 0**
+- QC'den düşen 40 genom → boş çağrı 2
+
+Ek 3'teki "soy etiketi kaynak yapılacaksa eksik değer politikası gerekiyor"
+tespiti bu ölçümle **kapanıyor**: politika zaten var, adı QC. Soy çağrısı boş
+döndüğünde bu bir soy sorunu değil, bir montaj sorunu.
+
+Örneklemin QC geçme oranı 260/300 = %86,7; metadatadan hesaplanan tüm koleksiyon
+oranı %87,24 (40.652/46.598). Birbirini tutuyor, yani örneklem temsili.
+
+## 4. Metadata iki varyantı da kaçırdı
+
+Genotip *sensu stricto* olmadığını söyleyen iki genom:
+
+| genom | çağrı | BV-BRC adı | `taxon_id` | kontig | kontaminasyon |
+|---|---|---|---|---|---|
+| `1773.2457` | lineage6 | Mycobacterium tuberculosis 10229-10 | 1773 | 104 | %1,10 |
+| `1733.7248` | La1 | Mycobacterium tuberculosis NLA000301077 | 1773 | 279 | %0,57 |
+
+İkisi de temiz montaj — bu bir kalite sorunu değil, bir **etiket** sorunu. Ve
+300 genomun **hiçbirinin** metadatasında "variant" geçmiyor. Yani bu örneklemde
+metadata temelli variant oranı 0/300, genotip temelli oran 2/300.
+
+İki sayı (%1,12 ve %0,67) birbirine yakın görünüyor ama **aynı şeyi ölçmüyorlar**
+ve örtüşmüyorlar: metadatanın variant dediği genomlar ile genotipin variant
+dediği genomlar ayrı kümeler. Soyu bir özellik ya da katman olarak kullanacak her
+adım `taxon_id`'ye değil TB-Profiler'ın çağrısına bakmalı.
+
+## Yan bulgu: indirmelerin %3,7'si ilk denemede düşüyor
+
+300 genomun **11'i** (%3,67) ilk geçişte indirilemedi — FTP konağı ulaşılamaz
+olduğu için hepsi `genome_sequence` API yolundan geliyor ve o yol bağlantı sıfırlama
+ile `IncompleteRead` veriyor. `--retry-failures` ile ikinci geçişte **11'i de**
+geldi, yani hatalar geçici. Tam koleksiyon ölçeğinde (40.652 genom) bu ~1.500
+genomluk bir ikinci geçiş demek; boru hattı bunu sessizce kaybetmemeli.
+
+## Hâlâ ölçülmeyenler
+
+- JSON şemasının `schema_version` 1.0.0 dışındaki sürümlerde nasıl değiştiği.
+- `--db who_v3` dışındaki panellerin ne verdiği.
+- Koleksiyonda *M. orygis* / *M. canettii* gibi 1773'ün **dışındaki** MTBC
+  üyelerinden kaç tane olduğu — bunun için sorgunun 77643'e (MTBC) açılması
+  gerekir, ki bu koleksiyonu tanımı gereği değiştirir.
+- Genotip-metadata uyuşmazlığının 2/300'den daha dar bir aralığı. Bunun için
+  örneklemin büyümesi gerekir; %0,67'nin güven aralığı hâlâ geniş (~%0,1–2,4).

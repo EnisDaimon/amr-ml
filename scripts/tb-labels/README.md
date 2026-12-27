@@ -46,11 +46,21 @@ python /path/to/amr-ml/scripts/tb-labels/analyse.py rifampin.tsv rifampin
 | `decision.py` | The table the decision was made on: conflict rate among genomes with ≥2 labelled rows, how many conflicts carry identical provenance, exact ties, and the R rate of what gets dropped. |
 | `bias.py` | One drug, conflict structure in detail: the (rows, how many said R) shape, and whether conflicting rows are distinct measurements or the same stated measurement with opposite phenotypes. `drug`. |
 | `meta.py` | Joins the labels to `genome_meta.tsv`: conflict share by country, year, host and assembly quality. `drug`. |
+| `mtbc.py` | What is in the collection: resolves every `taxon_id` in `genome_meta.tsv` against BV-BRC's `taxonomy` core and reports which MTBC members are present and how many genomes sit under a strain-level taxon. No arguments. |
+| `lineage_sample.py` | Draws a seeded random sample of labelled genomes, runs TB-Profiler `--fasta` on each and records the lineage call, so the empty-call rate rests on a sample rather than on 24 genomes. `labels.tsv -n 300`; `--retry-failures` re-runs only the rows that errored. Needs the `amrml-tb` env, not `amrml-bio`. |
 
 Reproduced on 2026-12-24 after the scripts were moved here and tidied for the
 linter; every figure in `etiket-kalitesi-tb.md` came back identical, including
 rifampin's 27.39% conflict rate among multi-row genomes, 7,471 provenance-free
 conflicts, 33,179 survivors and the 0.3626-vs-0.1554 R-rate split.
+
+`mtbc.py` and `lineage_sample.py` came later, on 2026-12-26/27, and answered the
+first two items of `etiket-kalitesi-tb.md`'s "Ölçülmeyenler" list; see its Ek 4.
+`mtbc.py` needs only `genome_meta.tsv`. `lineage_sample.py` needs TB-Profiler, which
+lives in `amrml-tb` — pass `--tb-bin /opt/anaconda3/envs/amrml-tb/bin` and do not
+activate that env, for the reason the handoff gives. Its 300-genome table was
+re-derived from the cached results by the committed copy of the script and came back
+identical on every column.
 
 ## Two things they measure that are easy to misread
 
