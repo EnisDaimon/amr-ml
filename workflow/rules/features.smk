@@ -35,6 +35,13 @@ rule cluster_population:
     input:
         pass_list=FETCH / "genomes_pass.txt",
         labels=FETCH / "labels.tsv",
+        # Only when the groups come from the lineage call; the mash route needs
+        # nothing from stage 02 and must not wait for it.
+        **(
+            {"lineage": str(ANNOTATE / "lineage.tsv")}
+            if CFG.get("population.cluster_source", "mash") == "lineage"
+            else {}
+        ),
     output:
         clusters=FEATURES / "clusters.tsv",
         summary=FEATURES / "cluster_summary.tsv",

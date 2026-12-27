@@ -424,6 +424,89 @@ def parse_tbprofiler(
     return frame
 
 
+#: One row per genome, written next to the hit table. Deliberately narrow: the
+#: lineage call is a grouping variable, not a feature, and anything that lands
+#: in :data:`HIT_COLUMNS` ends up in the model's feature matrix.
+LINEAGE_COLUMNS = [
+    "genome_id",
+    "main_lineage",
+    "sub_lineage",
+    "lineage_path",
+    "family",
+    "tool",
+]
+
+
+def parse_tbprofiler_lineage(path: str | Path, genome_id: str) -> pd.DataFrame:
+    """Pull the lineage call out of a TB-Profiler results JSON.
+
+    ``parse_tbprofiler`` deliberately drops this: the call describes the
+    genome's place in the phylogeny, and a column that rode into
+    :data:`HIT_COLUMNS` would become a model feature, which is precisely the
+    leak that grouped cross-validation exists to prevent. It is kept here
+    instead, for :func:`amrml.population.lineage_clusters` to group folds by.
+
+    Three fields, measured across 300 genomes rather than read off the docs:
+
+    ``sub_lineage`` is the deepest call and was never once deeper or shallower
+    than the deepest entry of the ``lineage`` array, never carried a separator,
+    and was always a descendant of ``main_lineage``. It is still taken from the
+    array when the field is absent, because the field is the newer of the two.
+
+    ``lineage_path`` keeps the whole chain the array reports
+    (``lineage4|lineage4.1|lineage4.1.2``) so a run can be re-grouped at a
+    different depth without re-running TB-Profiler, which costs ~10 s a genome.
+
+    Both lineage fields come back **empty** for some genomes -- 2 of 300. Those
+    two were contaminated mixtures (20,365 and 11,256 contigs; 79.2% and 52.9%
+    CheckM contamination) that the ``qc`` thresholds already reject three ways
+    over, and no genome that passed QC lacked a call. So nothing is imputed
+    here: an empty string is returned and the decision about what to do with it
+    belongs to the clustering step, which can see how many there are.
+    """
+    payload = json.loads(Path(path).read_text(encoding="utf-8"))
+
+    array = [
+        str(entry.get("lineage") or "").strip()
+        for entry in (payload.get("lineage") or [])
+        if isinstance(entry, dict)
+    ]
+    array = [call for call in array if call]
+    deepest = max(array, key=lambda call: call.count("."), default="")
+
+    main = str(payload.get("main_lineage") or "").strip()
+    sub = str(payload.get("sub_lineage") or "").strip() or deepest
+
+    families = [
+        str(entry.get("family") or "").strip()
+        for entry in (payload.get("lineage") or [])
+        if isinstance(entry, dict) and str(entry.get("family") or "").strip()
+    ]
+
+    return pd.DataFrame(
+        [
+            {
+                "genome_id": genome_id,
+                "main_lineage": main,
+                "sub_lineage": sub,
+                "lineage_path": "|".join(array),
+                "family": families[-1] if families else "",
+                "tool": "tbprofiler",
+            }
+        ],
+        columns=LINEAGE_COLUMNS,
+    )
+
+
+def combine_lineages(frames: list[pd.DataFrame]) -> pd.DataFrame:
+    """Concatenate per-genome lineage rows, keeping one row per genome."""
+    non_empty = [f for f in frames if f is not None and not f.empty]
+    if not non_empty:
+        return pd.DataFrame(columns=LINEAGE_COLUMNS)
+    combined = pd.concat(non_empty, ignore_index=True)
+    return combined.drop_duplicates(subset=["genome_id"], keep="last").reset_index(drop=True)
+
+
 # --------------------------------------------------------------------------- #
 # Simulated detection
 # --------------------------------------------------------------------------- #

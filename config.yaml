@@ -118,6 +118,46 @@ population:
   # Check the distance distribution before trusting this on a new species.
   cluster_threshold: 0.005
 
+  # Where the groups come from: `mash` (above) or `lineage`. The four published
+  # runs all used `mash`; this key exists because M. tuberculosis gives it
+  # almost nothing to cut. Measured on 80 real TB assemblies: median pairwise
+  # Mash distance 0.0011, against 0.012 for the 708 K. pneumoniae genomes the
+  # 0.005 threshold was chosen on. At 0.005 TB comes out as 3 clusters with
+  # 78 of the 80 genomes in one of them, and a grouping that holds 97.5% of the
+  # collection makes grouped folds all but identical to random ones — the
+  # optimism number this project exists to measure would read zero for the
+  # wrong reason. Retuning helps (0.0005 gives 41 clusters, largest 16) but a
+  # per-species threshold has no source outside the run it was tuned on.
+  # `lineage` groups by TB-Profiler's call instead, read off ~60 curated
+  # diagnostic SNPs. It needs `annotate.amr.tool: tbprofiler`, because nothing
+  # else writes stage 02's `lineage.tsv`.
+  cluster_source: mash       # mash | lineage
+
+  # How many dot-separated components of the call to keep: `lineage4.1.2.1` at
+  # depth 2 is `lineage4.1`. Measured on a seeded 300-genome M. tuberculosis
+  # sample — depth 1: 8 clusters, largest 52% of the collection; depth 2: 19,
+  # largest 27%; depth 3: 37, largest 25%; depth 4: 48, largest 24% (each count
+  # includes the 2 no-call genomes as singletons). Depth 1 is too coarse to
+  # fold on. Past 2 the largest cluster barely moves (lineage2.2 is simply that
+  # common) while singletons climb from 4 to 14, so the extra depth buys
+  # nothing where it matters. Deeper is also not safer: a genome
+  # called only `lineage3` and one called `lineage3.1` share a group at depth 1
+  # and split at depth 2, though the first may well sit inside the second — the
+  # call stopped because the evidence stopped. Splitting them lets close
+  # relatives straddle a fold, which is the leak grouped CV exists to stop.
+  lineage_depth: 2
+
+  # Fraction of genomes allowed to carry no lineage call before the run stops.
+  # Each such genome gets a cluster of its own, so they cannot pull unrelated
+  # genomes together, but they should not be there at all: on the 300-genome
+  # sample the 2 genomes with no call were contaminated mixtures (20,365 and
+  # 11,256 contigs, 79.2% and 52.9% CheckM contamination) that the `qc`
+  # thresholds above reject three ways over, and *no* genome that passed QC
+  # lacked a call. So a run where many do has a QC problem, not a lineage
+  # problem, and 0.02 turns that measurement into a check rather than a claim.
+  # Set it to null to disable the check.
+  lineage_max_unassigned: 0.02
+
 model:
   targets: [logistic_regression, gradient_boosting]
   class_weight: balanced

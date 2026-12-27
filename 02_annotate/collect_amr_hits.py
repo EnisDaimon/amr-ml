@@ -4,6 +4,10 @@
 Also writes ``gene_prevalence.tsv``, which is worth reading before any
 modelling: if a determinant is present in 99% of the collection it cannot
 separate resistant from susceptible, however important it is biologically.
+
+And ``lineage.tsv``, when the per-genome lineage rows exist — only TB-Profiler
+produces them. It is written either way, empty if there is nothing to collect,
+so stage 03 has one path to read and the workflow one output to declare.
 """
 
 from __future__ import annotations
@@ -17,7 +21,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "src"))
 
 import pandas as pd
 
-from amrml.annotate import HIT_COLUMNS, combine_hits
+from amrml.annotate import HIT_COLUMNS, LINEAGE_COLUMNS, combine_hits, combine_lineages
 from amrml.config import load_config
 
 LOGGER = logging.getLogger("02_annotate")
@@ -27,6 +31,11 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", default=None)
     parser.add_argument("--hits-dir", required=True)
+    parser.add_argument(
+        "--lineage-dir",
+        default=None,
+        help="per-genome lineage rows; defaults to a 'lineage' directory beside --hits-dir",
+    )
     parser.add_argument("--fetch-dir", default=None)
     parser.add_argument("--outdir", default=None)
     args = parser.parse_args(argv)
@@ -57,6 +66,32 @@ def main(argv: list[str] | None = None) -> int:
         )
         prevalence["prevalence"] = (prevalence["genomes"] / max(len(genome_ids), 1)).round(4)
     prevalence.to_csv(outdir / "gene_prevalence.tsv", sep="\t", index=False)
+
+    lineage_dir = (
+        pathlib.Path(args.lineage_dir)
+        if args.lineage_dir
+        else pathlib.Path(args.hits_dir).parent / "lineage"
+    )
+    lineage_frames = []
+    if lineage_dir.is_dir():
+        for path in sorted(lineage_dir.glob("*.tsv")):
+            frame = pd.read_csv(path, sep="\t", dtype={"genome_id": str})
+            if not frame.empty:
+                lineage_frames.append(frame)
+    lineage = (
+        combine_lineages(lineage_frames)
+        if lineage_frames
+        else pd.DataFrame(columns=LINEAGE_COLUMNS)
+    )
+    lineage.to_csv(outdir / "lineage.tsv", sep="\t", index=False)
+    if not lineage.empty:
+        called = int((lineage["sub_lineage"].fillna("") != "").sum())
+        LOGGER.info(
+            "lineage: %d/%d genomes carry a call, %d distinct",
+            called,
+            len(lineage),
+            lineage.loc[lineage["sub_lineage"].fillna("") != "", "sub_lineage"].nunique(),
+        )
 
     LOGGER.info(
         "%d hits over %d genomes, %d distinct determinants",

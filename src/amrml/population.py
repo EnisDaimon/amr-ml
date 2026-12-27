@@ -146,6 +146,137 @@ def cluster_genomes(
     return frame
 
 
+def truncate_lineage(call: str, depth: int) -> str:
+    """``lineage4.1.2.1`` at depth 2 is ``lineage4.1``; at depth 0, unchanged."""
+    call = str(call or "").strip()
+    if not call or depth <= 0:
+        return call
+    return ".".join(call.split(".")[:depth])
+
+
+def lineage_clusters(
+    lineage: pd.DataFrame,
+    depth: int = 2,
+    max_unassigned: float | None = None,
+) -> pd.DataFrame:
+    """Group genomes by their TB-Profiler lineage call instead of by distance.
+
+    For *M. tuberculosis* the Mash route has almost nothing to cut. Measured on
+    80 real assemblies from the sample, the median pairwise Mash distance is
+    **0.0011** -- against 0.012 for the 708 *K. pneumoniae* genomes the shipped
+    ``cluster_threshold`` of 0.005 was chosen on. At that threshold TB comes out
+    as **3 clusters with 78 of the 80 genomes in one of them**, and a grouping
+    that holds 97.5% of the collection makes grouped folds all but identical to
+    random ones -- which would drive the optimism number this project exists to
+    measure to zero for the wrong reason.
+
+    Retuning the threshold is the other way out and it does work: 0.0005 gives
+    41 clusters with a largest of 16. It is not what this function does, because
+    a threshold tuned per species is a number with no source outside the run it
+    was tuned on. The lineage call is the phylogeny TB actually has, read off
+    ~60 curated diagnostic SNPs, and it carries its own provenance.
+
+    *depth* is how many dot-separated components to keep, and it is the whole
+    design decision. Measured by this function on a seeded 300-genome sample,
+    counting the 2 genomes with no call as the singletons they become:
+
+    ====== ======== ============= ======== ==========
+    depth  clusters largest       median   singletons
+    ====== ======== ============= ======== ==========
+    1      8        156 (52%)     12       4
+    2      19       81 (27%)      8        4
+    3      37       75 (25%)      3        11
+    4      48       73 (24%)      3        14
+    ====== ======== ============= ======== ==========
+
+    Depth 1 is too coarse: one fold would hold half the collection. Past depth
+    2 the largest cluster barely shrinks -- lineage2.2 is simply that common --
+    while the singleton count climbs, so the extra depth buys resolution
+    nowhere near the part of the distribution that matters. Hence the default
+    of 2, which is a config line (``population.lineage_depth``) and not a law.
+
+    For scale, the four completed runs produced 206, 277, 204 and 48 clusters.
+    19 is coarser than any of them, which is what a collection this monomorphic
+    affords, and it shows in the folds. Run over the sample's 19 clusters,
+    ``phylogeny_aware`` with 5 requested folds gives test sides of 6, 21, 129,
+    98 and 46 genomes: lineage2.2 holds 81 genomes and cannot be divided, so one
+    fold takes 43% of the collection. ``leave_one_cluster_out`` builds 15 usable
+    folds and drops the rest as single-class, the singletons among them. Neither
+    is a defect of this function -- a group is indivisible by definition -- but
+    a report that quotes a per-fold spread over these groups is quoting
+    something much lumpier than the four completed runs produced.
+
+    One thing deeper is *not* safer. A genome whose call stops at ``lineage3``
+    and one called ``lineage3.1`` share a group at depth 1 and sit in different
+    groups at depth 2, even though the first may well be inside the second --
+    the call stopped because the evidence stopped, not because the genome is
+    elsewhere. Splitting them lets two close relatives straddle a fold, which
+    is the leak grouped CV is for. Depth therefore trades fold granularity
+    against exactly that risk, and shallow is the conservative end.
+
+    Genomes with **no call** are each given a cluster of their own, so they can
+    never pull unrelated genomes together, and the count is logged. Passing
+    *max_unassigned* (a fraction) turns the measurement into a check: on the
+    300-genome sample no genome that passed QC lacked a call, so a run where
+    many do has something wrong upstream of this function -- contaminated
+    assemblies that the ``qc`` thresholds should have rejected -- and should
+    stop rather than quietly cluster them one by one.
+    """
+    frame = pd.DataFrame(lineage).copy()
+    if "genome_id" not in frame.columns:
+        raise ValueError("lineage table needs a genome_id column")
+    column = "sub_lineage" if "sub_lineage" in frame.columns else "main_lineage"
+    if column not in frame.columns:
+        raise ValueError("lineage table needs a sub_lineage or main_lineage column")
+
+    frame["genome_id"] = frame["genome_id"].astype(str)
+    frame["lineage_label"] = [
+        truncate_lineage(call, depth) for call in frame[column].fillna("")
+    ]
+
+    unassigned = frame["lineage_label"] == ""
+    if unassigned.any():
+        share = float(unassigned.mean())
+        LOGGER.warning(
+            "population: %d/%d genomes (%.2f%%) have no lineage call and get a "
+            "cluster each; on the 300-genome sample every such genome was a "
+            "contaminated assembly that QC should have rejected",
+            int(unassigned.sum()),
+            len(frame),
+            100.0 * share,
+        )
+        if max_unassigned is not None and share > float(max_unassigned):
+            raise ValueError(
+                f"{100.0 * share:.2f}% of genomes have no lineage call, over the "
+                f"{100.0 * float(max_unassigned):.2f}% allowed by "
+                "population.lineage_max_unassigned — check assembly QC before "
+                "grouping folds by lineage"
+            )
+
+    # Named clusters first, in label order so the ids are reproducible; then one
+    # per unassigned genome, in genome order, for the same reason.
+    labels = sorted(frame.loc[~unassigned, "lineage_label"].unique())
+    mapping = {label: index + 1 for index, label in enumerate(labels)}
+    next_id = len(mapping) + 1
+    for genome_id in sorted(frame.loc[unassigned, "genome_id"]):
+        mapping[f"\x00{genome_id}"] = next_id
+        next_id += 1
+
+    frame["cluster"] = [
+        mapping[label] if label else mapping[f"\x00{genome_id}"]
+        for label, genome_id in zip(frame["lineage_label"], frame["genome_id"], strict=True)
+    ]
+
+    LOGGER.info(
+        "population: %d genomes in %d lineage clusters (depth=%d, %d unassigned)",
+        len(frame),
+        frame["cluster"].nunique(),
+        depth,
+        int(unassigned.sum()),
+    )
+    return frame[["genome_id", "cluster", "lineage_label"]].reset_index(drop=True)
+
+
 def cluster_summary(clusters: pd.DataFrame, labels: pd.Series | None = None) -> pd.DataFrame:
     """Per-cluster sizes and, when labels are given, resistance rates.
 

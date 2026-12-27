@@ -27,6 +27,24 @@ TB-Profiler reports in its place is a read depth that from an assembly is a
 constant placeholder; and the drug names are the tool's own, so `rifampicin`
 here against `rifampin` in the BV-BRC phenotypes.
 
+**The lineage call is written to its own file, deliberately kept out of the hit
+table.** TB-Profiler reports where each isolate sits in the MTBC phylogeny, and
+that is the grouping variable stage 03 can fold on — but anything landing in
+`HIT_COLUMNS` becomes a column of the model's feature matrix, which is the exact
+leak grouped cross-validation exists to prevent. So `parse_tbprofiler` drops it
+and `parse_tbprofiler_lineage` keeps it, one row per genome, written to
+`lineage/<genome>.tsv` and collected into `lineage.tsv`. Both files are written
+for every genome and every tool, empty when there is no call, so the workflow
+declares one output rather than branching on the configuration.
+
+Two measured things about that call, from a seeded 300-genome sample (see
+`etiket-kalitesi-tb.md` Ek 4): `sub_lineage` was never deeper or shallower than
+the deepest entry of the `lineage` array and always a descendant of
+`main_lineage`, so the two agree and either can be read; and **2 of 300 genomes
+had no call at all**, both contaminated mixtures that the `qc` thresholds reject
+three ways over. Nothing is imputed here — what to do with an empty call is
+stage 03's decision, which can see how many there are.
+
 **The two general-purpose AMR tools are kept side by side, not merged into a
 consensus.** They
 disagree in informative ways — AMRFinderPlus is conservative about point

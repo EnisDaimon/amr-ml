@@ -23,7 +23,11 @@ rule amr_genes_one:
     input:
         pass_list=FETCH / "genomes_pass.txt",
     output:
-        ANNOTATE / "hits" / "{genome}.tsv",
+        hits=ANNOTATE / "hits" / "{genome}.tsv",
+        # Written for every genome, empty unless the configured tool reports a
+        # lineage (only TB-Profiler does), so the output is unconditional and
+        # Snakemake needs no branch here.
+        lineage=ANNOTATE / "lineage" / "{genome}.tsv",
     params:
         py=PY,
         cfg=CONFIG_PATH,
@@ -32,12 +36,14 @@ rule amr_genes_one:
         ANNOTATE / "logs" / "amr_{genome}.log",
     shell:
         "{params.py} 02_annotate/find_amr_genes.py --config {params.cfg} "
-        "--genome {wildcards.genome} --out {output} > {log} 2>&1"
+        "--genome {wildcards.genome} --out {output.hits} "
+        "--lineage-out {output.lineage} > {log} 2>&1"
 
 
 def amr_hit_tables(wildcards):
-    return expand(
-        str(ANNOTATE / "hits" / "{genome}.tsv"), genome=passing_genomes(wildcards)
+    genomes = passing_genomes(wildcards)
+    return expand(str(ANNOTATE / "hits" / "{genome}.tsv"), genome=genomes) + expand(
+        str(ANNOTATE / "lineage" / "{genome}.tsv"), genome=genomes
     )
 
 
@@ -47,15 +53,17 @@ rule collect_amr_hits:
     output:
         hits=ANNOTATE / "amr_hits.tsv",
         prevalence=ANNOTATE / "gene_prevalence.tsv",
+        lineage=ANNOTATE / "lineage.tsv",
     params:
         py=PY,
         cfg=CONFIG_PATH,
         hits_dir=lambda wildcards, output: str(Path(output.hits).parent / "hits"),
+        lineage_dir=lambda wildcards, output: str(Path(output.hits).parent / "lineage"),
     log:
         ANNOTATE / "logs" / "collect_amr_hits.log",
     shell:
         "{params.py} 02_annotate/collect_amr_hits.py --config {params.cfg} "
-        "--hits-dir {params.hits_dir} > {log} 2>&1"
+        "--hits-dir {params.hits_dir} --lineage-dir {params.lineage_dir} > {log} 2>&1"
 
 
 rule annotate_structural:
