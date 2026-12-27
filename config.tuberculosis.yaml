@@ -1,0 +1,355 @@
+# Fifth species: rifampin in *Mycobacterium tuberculosis*.
+#
+# This is the second positive control, and it is aimed at the failure the first
+# one could not reach.
+#
+# Run four (oxacillin / mecA) tested whether the pipeline can surface a causal
+# feature when one is in the matrix. Its answer was about an *acquired gene* —
+# present or absent, reported directly by AMRFinderPlus, no variant calling and
+# no regulatory inference, which is the feature type this project handles best.
+# The three runs that failed to find a mechanism failed on something else:
+# E. coli's and P. aeruginosa's mechanisms are point mutations and regulatory
+# changes, and the P. aeruginosa write-up said outright that oprD loss and ampC
+# derepression are not genes arriving.
+#
+# So the open question after four runs is narrower than "can it find a cause".
+# It is: can it find a cause that is a *point mutation*? Rifampin in TB is the
+# cleanest instance of that question in clinical AMR. Resistance is
+# overwhelmingly a handful of substitutions in the rifampicin resistance
+# determining region of rpoB, S450L above all, and nothing else confers it.
+#
+# Measured on the seeded 300-genome sample, not assumed (see
+# `etiket-kalitesi-tb.md` Ek 4 and `scripts/tb-labels/lineage_sample.py`):
+#
+#   * 93 of 300 genomes (31.0%) carry a variant the WHO v3 catalogue ties to
+#     rifampicin, and **every one of them is in rpoB**. No other gene in the
+#     whole sample carries a rifampicin association, and no rpoB variant called
+#     as a dr_variant lacks one.
+#   * The forms: S450L 65, D435V 9, L452P 6, D435G 5, H445Y 4, then a tail of
+#     single occurrences including two in-frame duplications. All 98 carry WHO
+#     confidence `Assoc w R` or `Assoc w R - Interim`.
+#   * 170 of the 300 have no dr_variant at all.
+#
+# That gives this run something none of the previous four had: a determinant
+# whose identity, drug association and confidence are all sourced from a
+# published catalogue rather than from a list I wrote. The two earlier
+# known_genes errors — acrF in 96% of E. coli, oprD as a presence feature —
+# were both errors of *curation by hand*. Here the curation is WHO's.
+#
+# One of those five predictions was going to be about the `known_genes`
+# baseline, and it is not, because the baseline can be measured now and a
+# prediction about something already known is not a prediction. Scored on the
+# 225 sampled genomes that carry a clean rifampin label, the rule "resistant if
+# a curated rpoB variant is present" gives:
+#
+#   sensitivity 0.9867, specificity 0.9733, balanced accuracy 0.9800
+#   (TP 74, FP 4, FN 1, TN 146; R rate 0.3333, rpoB carriage 0.3467)
+#
+# One missed resistant genome and four susceptible ones carrying a curated rpoB
+# variant. Those four are the interesting cells: they are either the disputed
+# low-level mutations the WHO catalogue flags (L430P and its relatives appear in
+# the sample) or phenotype error, and the run should say which.
+#
+# That number is the thing the three failed runs could not produce, and it is
+# already in hand before the model is trained. So the predictions below are
+# about the *model*, measured against a baseline that is no longer in doubt:
+#
+#   * grouped AUROC (gradient boosting) > 0.95
+#   * the gap between the 0.98 baseline and the full model < 0.02, in either
+#     direction — a full matrix that cannot match one gene name would be a
+#     finding, and one that clearly beats it would mean rifampin resistance in
+#     this collection has a second route worth naming
+#   * more than 20% of the top 50 features map to the curated list
+#   * optimism (random - grouped) < 0.05
+#
+# The fifth is the one worth stating a reason for, because it is the opposite
+# of run four's. mecA is lineage-bound: MRSA spreads as a few successful clones,
+# so grouping by lineage could remove signal that is genuinely mechanistic, and
+# run four predicted trouble there. rpoB S450L is the reverse. It arises
+# *de novo* under treatment pressure, repeatedly, in unrelated backgrounds —
+# convergent evolution, not clonal spread. So lineage grouping should cost
+# almost nothing here, and a large optimism gap would be the surprising result,
+# not the expected one.
+#
+# One thing could make it large for a reason that is not leakage: the groups are
+# coarse and lumpy. Depth-2 lineage clustering gave 19 clusters on the sample
+# with the largest holding 27%, against 206/277/204/48 in the four completed
+# runs, and `phylogeny_aware` over them produced test sides of 6, 21, 129, 98
+# and 46. A fold-to-fold spread computed over groups that uneven is noisier than
+# anything the earlier runs reported, so read the spread before the mean.
+#
+#   snakemake --config config_path=config.tuberculosis.yaml --cores 8
+#   python scripts/lineage_confounding.py --config config.tuberculosis.yaml
+#   python scripts/coresistance_ablation.py --config config.tuberculosis.yaml \
+#       --drop-prefix katG --drop-prefix inhA --drop-prefix embB \
+#       --drop-prefix pncA --drop-prefix rpsL --drop-prefix rrs \
+#       --drop-group coresistance --label coresistance
+#
+# NOT runnable from this file alone: the conflicted-genome stratum. The design
+# recorded for this run is to train on the clean genomes and then *report* what
+# the model predicts for the 11,263 that contradict themselves, instead of
+# discarding them. `harmonise_phenotypes` drops them without writing down which
+# they were, so nothing downstream can score them. This config covers the clean
+# stratum only; the stratum needs stage 01 to write the dropped ids out first.
+#
+# One measurement on it exists already and is worth carrying into that work. Of
+# the 300 sampled genomes, 75 fall in the conflicted stratum, and they carry a
+# curated rpoB variant in 20.0% of cases (15 of 75) against 34.7% in the clean
+# stratum. If the conflicted genomes were simply borderline resistant isolates —
+# the generous reading, and the one the stratum design was built on — carriage
+# should sit near the clean set's. It sits well below, which points at a good
+# share of them being genotypically susceptible and their R rows being curation
+# noise. 75 genomes is not enough to conclude that, and no R rate is quoted for
+# them here on purpose: a majority vote over a genome that contradicts itself is
+# a coin toss dressed as a label, and ties would round to whichever class the
+# rounding rule favours. What the stratum needs is the model's probabilities,
+# which is exactly what the design asked for.
+
+extends: config.pilot.yaml
+
+project:
+  workdir: work/tuberculosis
+
+data:
+  species: Mycobacterium tuberculosis
+  taxon_id: 1773
+  antibiotic: rifampin
+  max_genomes: 500
+  min_per_class: 50
+  # `rifampin`, not `rifampicin`, and the spelling is load-bearing in both
+  # directions. BV-BRC's phenotypes say rifampin (151,630 rows; `rifampicin`
+  # returns 0). TB-Profiler's catalogue says rifampicin. `amrml.drugs` holds the
+  # reconciliation and canonicalises to rifampin, so either spelling here reaches
+  # the same 2,946-label result — measured both ways — but the name written into
+  # labels.tsv is the canonical one.
+  #
+  # Measured against the live API on 2026-12-24/26. Rifampin is the best-covered
+  # TB drug and the sharpest mechanism: 151,630 raw rows, 97,000 with an S/I/R
+  # call, touching 44,442 genomes, of which 33,179 resolve to an unambiguous
+  # label and 11,263 contradict themselves.
+  #
+  # That 25.3% conflict rate is the highest in the project by a wide margin and
+  # it is *not* a TB-is-dirtier fact. 92.5% of these genomes carry two or more
+  # labelled rows against 6.9% for oxacillin; conditioned on having something to
+  # disagree about, the rates are 27.4% here and 24.6% there. TB is not labelled
+  # worse, it is labelled more, and this database records every disagreement.
+  #
+  # Isoniazid has cleaner labels (13.9%, 38,715 usable) and was not chosen:
+  # its mechanism runs partly through the inhA promoter, a nucleotide change,
+  # where rifampin's rpoB RRDR changes are amino-acid substitutions of exactly
+  # the form this pipeline already represents. Streptomycin (55.8%) and
+  # ethambutol (42.0%) are unusable.
+  phenotype_limit: 400000
+
+qc:
+  # Measured on the 44,335 labelled genomes that the metadata fetch covers,
+  # rather than assumed, and the floor is the reason this block exists: TB
+  # assemblies run about 4.36 Mb (p1 3.89, median 4.36), so the 4.5 Mb floor
+  # inherited from the Gram-negative pilot would reject the entire species.
+  # That is the same trap S. aureus hit from the other side.
+  #
+  # The ceiling is doing real work here, which is unusual. p99 is 7.74 Mb and
+  # the largest labelled entry is 26.8 Mb — six times a TB genome. Those are
+  # contaminated mixtures, and they are the same records that come back with no
+  # lineage call at all: the two no-call genomes in the 300-genome sample were
+  # 12.2 Mb and 7.7 Mb, at 79.2% and 52.9% CheckM contamination. A 4.8 Mb
+  # ceiling removes them before TB-Profiler is ever invoked, which is why
+  # `population.lineage_max_unassigned` should never have to fire.
+  min_genome_length: 3800000
+  max_genome_length: 4800000
+  # Both inherited, both biting harder than in any previous run. The labelled
+  # collection has a median of 154 contigs — comparable to P. aeruginosa's 104 —
+  # but p99 is 5,631 and the worst is 79,186, and N50 p1 is 5.6 kb against a
+  # median of 81 kb. Across the whole 46,598-genome collection, 5,043 genomes
+  # fail the contig cap and 1,786 the N50 floor.
+  max_contigs: 500
+  min_n50: 20000
+  # Inherited. Contamination is the filter that matters most on this species and
+  # the one with the worst coverage: 4,301 of the collection exceed 5%, but
+  # 10,124 of the 44,335 labelled genomes (23%) carry no `checkm_contamination`
+  # value at all, and `apply_filters` skips the test rather than failing the
+  # genome when the field is missing. So roughly a quarter of this collection is
+  # unscreened whatever this number says — the same limitation run four
+  # recorded, at a similar rate.
+  #
+  # Left as they are, for run four's reason: tightening them would do nothing to
+  # the unmeasured quarter, and failing genomes for a missing field would
+  # discard it to look rigorous. The length ceiling above is what actually
+  # catches the mixtures, and it needs no CheckM value to do it.
+  min_completeness: 95.0
+  max_contamination: 5.0
+  # Measured: 87.24% of the whole collection passes these thresholds, and 86.7%
+  # of the 300-genome sample did. The two agreeing is the check that the sample
+  # is representative, not a coincidence to quote as a result.
+
+annotate:
+  genus: Mycobacterium
+  threads: 2
+  amr:
+    # TB-Profiler replaces AMRFinderPlus rather than joining it. `amrfinder -l`
+    # lists 32 organisms on database 2026-10-29.1 and no *Mycobacterium* is
+    # among them, so on TB it has no organism-specific point-mutation set to
+    # work from — which on a run whose whole subject is a point mutation would
+    # mean no mechanism in the matrix at all.
+    tool: tbprofiler
+    amrfinder: false
+    rgi: false
+    # Load-bearing for the known_genes baseline below, and the reason it is
+    # pinned here rather than left to the default. `known_gene_baseline` matches
+    # by substring, so the token `rpoB` matches every feature whose name starts
+    # `rpoB_`. With `dr_variants` alone that is exactly the catalogue's
+    # rifampicin set — 98 rows in the sample, all of them `Assoc w R`. Turn this
+    # on and the same token also matches synonymous and uncurated rpoB changes
+    # from `other_variants` (817 of the 1,328 variants seen in the first 24
+    # genomes were uncurated), and the baseline silently becomes "has any rpoB
+    # variation", which is a different and much weaker rule.
+    tbprofiler_other_variants: false
+    #
+    # Measured carriage, which is what makes that pin load-bearing rather than
+    # tidy. With `dr_variants` alone, rpoB is carried by 93 of the 300 sampled
+    # genomes (31.0%) and gyrA by 39 (13.0%). Turn `other_variants` on and the
+    # same two become 213 (71.0%) and 299 (**99.7%**). A baseline rule reading
+    # "any rpoB variant" would then fire for 71% of the collection and a gyrA
+    # feature would be a constant — which is the acrF-in-96%-of-E.-coli error
+    # reproduced to the decimal, on a different species and a different tool.
+    #
+    # What that pin costs this run, stated rather than hidden: the rpoA/rpoC
+    # compensatory mutations are not in the matrix. They do not confer rifampin
+    # resistance — they restore the fitness cost of the rpoB mutation — so they
+    # would have been the sharpest confounder this project has had, a marker
+    # that is real, correlated with the phenotype and mechanistically innocent
+    # by established biology rather than by inference. They are also **absent
+    # from `dr_variants` entirely**: 0 of 300 genomes, against 55 (rpoA) and 170
+    # (rpoC) once `other_variants` is on. The catalogue does not curate them,
+    # because they are not resistance determinants.
+    #
+    # So the two experiments want opposite settings and cannot share a run. The
+    # baseline's provenance is this run's whole point — every determinant named
+    # by WHO rather than by me — and it is not worth trading for a confounder
+    # arm that would need the baseline hand-curated back into correctness. The
+    # compensatory question needs its own run with `other_variants: true`, an
+    # explicit symbol list for `known_genes`, and the carriage measured first.
+
+features:
+  types: [amr_gene, mutation_burden]
+  mutation_burden:
+    max_count: 4
+    groups:
+      # `qrdr` is overridden rather than inherited, and the reason is run four's
+      # error arriving a run early. The inherited group is
+      # [gyrA, parC, parE] — correct for the Gram-negatives and for S. aureus,
+      # where the database does emit parC/parE. *M. tuberculosis* has no
+      # topoisomerase IV at all: gyrase is its only type II topoisomerase.
+      # Measured, not deduced — across the sample's 551 dr_variant rows, and
+      # across all 15,790 rows with `other_variants` included, parC and parE
+      # appear **zero** times. Inherited unchanged, the group would have named
+      # two genes the database never emits for this species and collapsed to
+      # gyrA alone, which is exactly what happened in run four and exactly what
+      # `qrdr>=1` being dropped as a duplicate of `gyrA>=1` looks like.
+      #
+      # gyrB is the real second subunit and it is present: 4 rows, 4 genomes.
+      # Thin, but a group of two measured genes beats a group of one measured
+      # gene and two that do not exist.
+      qrdr: [gyrA, gyrB]
+      # The co-resistance group, and the run's second experiment. Run three
+      # found a fluoroquinolone mutation was the best single predictor of a
+      # carbapenem phenotype because resistant strains collect determinants
+      # together. TB is where that effect should be strongest in the whole
+      # project: MDR-TB is *defined* as resistance to rifampin and isoniazid
+      # together, so katG travels with rpoB by clinical definition, not merely
+      # by epidemiology.
+      #
+      # Every gene here is measured in the sample's dr_variants: katG 88 rows,
+      # embB 72, pncA 61, inhA 46, rpsL 44, rrs 39. Each confers resistance to a
+      # different drug — isoniazid, ethambutol, pyrazinamide, isoniazid again,
+      # streptomycin, aminoglycosides — and none to rifampin.
+      coresistance: [katG, inhA, embB, pncA, rpsL, rrs]
+      # No `rrdr: [rpoB]` group, deliberately. A burden group naming one gene
+      # produces a column identical to that gene's own burden column by
+      # construction, and the pipeline drops it as a duplicate — which is what
+      # run four watched happen to `qrdr>=1` after its group collapsed to gyrA.
+      # rpoB's substitution counts reach the matrix as the per-gene burden
+      # (`rpoB>=1` .. `rpoB>=4`) without a group, and the sample has the
+      # variation to fill them: 12 distinct rpoB forms, S450L 65 of 98 rows.
+
+population:
+  # The groups come from the lineage call, not from Mash. Measured on 80 real TB
+  # assemblies: the median pairwise Mash distance is 0.0011, against 0.012 for
+  # the 708 K. pneumoniae genomes the inherited 0.005 threshold was chosen on.
+  # At 0.005, TB comes out as 3 clusters with 78 of the 80 genomes in one of
+  # them. Grouped folds over a grouping that holds 97.5% of the collection are
+  # not phylogeny-aware cross-validation; they are a split with no held-out
+  # lineage diversity, and the optimism gap computed from them would read near
+  # zero for the wrong reason.
+  #
+  # Retuning the threshold does work — 0.0005 gives 41 clusters, largest 16 —
+  # and was not chosen. A threshold tuned per species has no source outside the
+  # run it was tuned on, which is the position this project has refused four
+  # times. TB-Profiler's lineage call is read off ~60 curated diagnostic SNPs
+  # and carries its own provenance. `cluster_threshold` is left inherited and
+  # unused so the comparison stays available.
+  cluster_source: lineage
+  # Depth 2: 19 clusters on the sample, largest 81 (27%), 2 unassigned. Depth 1
+  # gives 8 with the largest at 52%, too coarse to fold on; depth 3 and 4 barely
+  # shrink the largest (25%, 24%) while singletons climb from 4 to 14. See
+  # `amrml.population.lineage_clusters` for why deeper is not safer.
+  lineage_depth: 2
+  # Measured rate was 2/300 = 0.67%, and every such genome was a contaminated
+  # mixture that the length ceiling above now rejects first. If this fires, the
+  # fault is upstream in QC, not here.
+  lineage_max_unassigned: 0.02
+  sketch_workers: 2
+
+interpret:
+  top_n: 50
+
+  # Co-resistance, which is the same question run three and run four asked and
+  # the species where it bites hardest. MDR-TB is defined as rifampin *and*
+  # isoniazid resistance together, so katG does not merely correlate with rpoB
+  # here — the clinical category that selects for one selects for the other.
+  #
+  # The interesting arm is `only_coresistance`. In run three the off-target arm
+  # reached 97% of the full model's grouped AUROC with 24 of 745 features,
+  # because the full model had no better option. Here it has one, and the
+  # confounders are strong: katG is carried by 88 of the sample's 551
+  # dr_variant rows against rpoB's 98.
+  #
+  # Fluoroquinolone was the obvious choice for comparability with runs three and
+  # four, and is not used, for a reason specific to this disease. gyrA appears
+  # in 39 rows, but fluoroquinolones are *second-line* TB drugs: their mutations
+  # mark isolates in which rifampin resistance had already been found and
+  # treatment escalated. Ablating them would measure treatment history, which
+  # is a different question from co-resistance and would not be comparable to
+  # the earlier two arms anyway.
+  ablation:
+    label: coresistance
+    gene_prefixes: [katG, inhA, embB, pncA, rpsL, rrs]
+    burden_groups: [coresistance, katG, inhA, embB, pncA, rpsL, rrs]
+    model: logistic_regression
+
+  # One token. The shortest known_genes list in the project, shorter than run
+  # four's four gene names, and the measurement above is why: in 300 genomes,
+  # every variant the WHO v3 catalogue associates with rifampicin was in rpoB,
+  # and every rpoB dr_variant carried that association. Not one exception in
+  # either direction.
+  #
+  # Kept out on purpose:
+  #
+  #   * rpoA and rpoC. Compensatory, not causal, and in any case absent from
+  #     `dr_variants` in all 300 sampled genomes — see `annotate.amr` above for
+  #     why that absence is the catalogue being right rather than incomplete.
+  #   * Every other gene TB-Profiler reports. katG, inhA, embB, pncA, rpsL, rrs
+  #     and gyrA all appear in the sample at comparable frequencies, and all of
+  #     them confer resistance to a *different* drug. Co-resistance means they
+  #     correlate with rifampin resistance; naming them would be the acrF error
+  #     with better biology behind it.
+  #
+  # The one thing this list cannot be is too wide, which is the failure mode the
+  # E. coli list hit. `rpoB` is a single essential gene present in every
+  # genome — but what the feature matrix carries is `rpoB_<change>` for called
+  # variants, never a bare `rpoB` presence column, so the rule fires on having a
+  # curated rpoB variant and not on being a mycobacterium. That distinction is
+  # the whole reason `tbprofiler_other_variants` is pinned false above; carriage
+  # still gets measured before this baseline is quoted anywhere.
+  known_genes:
+    - rpoB
