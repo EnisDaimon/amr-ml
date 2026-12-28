@@ -19,6 +19,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "src"))
 import pandas as pd
 
 from amrml.bvbrc import (
+    conflicted_genomes,
     fetch_amr_phenotypes,
     fetch_metadata_for_genomes,
     harmonise_phenotypes,
@@ -90,6 +91,36 @@ def main(argv: list[str] | None = None) -> int:
         phenotypes.to_csv(outdir / "phenotypes.tsv", sep="\t", index=False)
 
     labels = harmonise_phenotypes(phenotypes, antibiotic, synonyms)
+
+    # The genomes harmonise_phenotypes refuses to label, written before the
+    # sample is drawn so the table covers the whole collection and not just the
+    # working set. Written unconditionally, header and all, so that a run which
+    # produced no conflicts is distinguishable from a run of a version that did
+    # not look: an absent file would mean the second, and a downstream stage
+    # asking for the stratum would silently get nothing.
+    conflicted = conflicted_genomes(phenotypes, antibiotic, synonyms)
+    conflicted.to_csv(outdir / "conflicted.tsv", sep="\t", index=False)
+    LOGGER.info(
+        "%d genome(s) contradict themselves on %s and carry no label; wrote %s",
+        len(conflicted),
+        antibiotic,
+        outdir / "conflicted.tsv",
+    )
+    if not conflicted.empty:
+        # An even split is the case a majority vote would have decided by the
+        # rounding rule rather than by evidence, so it is worth naming.
+        even = int((conflicted["n_resistant"] == conflicted["n_susceptible"]).sum())
+        LOGGER.info(
+            "of those, %d are split evenly between resistant and susceptible", even
+        )
+        overlap = set(conflicted["genome_id"]) & set(labels["genome_id"])
+        if overlap:  # pragma: no cover - would mean the two views disagree
+            raise SystemExit(
+                f"{len(overlap)} genome(s) appear in both labels.tsv and "
+                "conflicted.tsv; the two tables are derived from the same rows "
+                "and must not intersect"
+            )
+
     minimum = int(config.get("data.min_per_class", 0))
     counts = labels["label"].value_counts().to_dict()
     LOGGER.info("labels for %s: %s", antibiotic, counts)

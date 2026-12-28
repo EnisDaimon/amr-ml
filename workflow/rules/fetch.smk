@@ -5,6 +5,7 @@ rule fetch_metadata:
     output:
         labels=FETCH / "labels.tsv",
         phenotypes=FETCH / "phenotypes.tsv",
+        conflicted=FETCH / "conflicted.tsv",
     params:
         py=PY,
         cfg=CONFIG_PATH,

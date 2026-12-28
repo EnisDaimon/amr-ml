@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Inputs** | `config.yaml` (`data.*`, `qc.*`) |
-| **Outputs** | `genomes.tsv`, `phenotypes.tsv`, `labels.tsv`, `genomes/*.fna`, `qc.tsv`, `qc_failures.tsv`, `genomes_pass.txt` |
+| **Outputs** | `genomes.tsv`, `phenotypes.tsv`, `labels.tsv`, `conflicted.tsv`, `genomes/*.fna`, `qc.tsv`, `qc_failures.tsv`, `genomes_pass.txt` |
 | **External tools** | none required (CheckM/QUAST columns are used when the metadata carries them) |
 
 ## Scripts
@@ -34,6 +34,30 @@ and a wrong merge relabels genomes without raising anything. And it does not
 paper over a drug that simply is not there: TB-Profiler interprets
 `rifapentine` and `terizidone`, which this database does not phenotype at all,
 and that stays visible as an absence.
+
+**A genome that contradicts itself gets no label, and `conflicted.tsv` says so.**
+A genome measured resistant once and susceptible once has no label, and a
+majority vote over it is a coin toss wearing a label's clothes — measured on 75
+such genomes, that vote returned a resistance rate decided entirely by how ties
+round. So they are dropped. What was wrong until now is that they were dropped
+without a trace: the labelled table simply lacked them, and nothing downstream
+could tell a genome that contradicted itself from one nobody ever measured. For
+*M. tuberculosis* and rifampin that is **11,263** genomes against **33,179**
+kept — a quarter of the collection, gone silently.
+
+The file carries one row per dropped genome with `n_measurements`,
+`n_resistant`, `n_susceptible` and the distinct `laboratory_typing_method`
+values behind those rows, because nine-to-one and one-to-one are different
+objects, and two methods disagreeing is a different finding from one method
+disagreeing with itself. It carries **no** `label` column, deliberately: a
+column of that name beside these genomes would be read as a label by the first
+code that merged the two frames, and any value in it would be invented. The two
+tables are derived from the same rows through the same drug matching, and the
+stage fails loudly if they ever intersect.
+
+It is written on every run, empty header and all. An absent file would be
+ambiguous between "no genome conflicted" and "this version never looked", and a
+later stage asking for the stratum would read the second as the first.
 
 **A multi-word drug name is queried as a wildcard**, because
 `eq(antibiotic,<name with a space>)` matches nothing however it is encoded —

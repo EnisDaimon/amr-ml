@@ -284,6 +284,108 @@ def fetch_amr_phenotypes(
     return _query("genome_amr", rql, AMR_FIELDS, limit)
 
 
+#: Columns of the table :func:`conflicted_genomes` returns. Deliberately
+#: without a ``label`` column: the whole point of the table is the genomes for
+#: which no label exists, and a column named ``label`` next to them would be
+#: taken for one by the first piece of code that merged the two frames.
+CONFLICT_COLUMNS = [
+    "genome_id",
+    "antibiotic",
+    "n_measurements",
+    "n_resistant",
+    "n_susceptible",
+    "methods",
+]
+
+
+def _binary_labels(
+    frame: pd.DataFrame,
+    antibiotic: str,
+    synonyms: Mapping[str, Iterable[str]] | None = None,
+) -> tuple[pd.DataFrame, str]:
+    """Rows of *frame* for *antibiotic*, carrying an integer ``label`` column.
+
+    Shared by :func:`harmonise_phenotypes` and :func:`conflicted_genomes` so
+    that the two can never disagree about which rows count. Written as one
+    function rather than two because the alternative — the same drug matching,
+    the same vocabulary map and the same dropping of ``Intermediate``, spelled
+    twice — is the kind of duplication that stays correct until one of the two
+    copies is edited, and then quietly labels a genome the other excludes.
+    """
+    wanted = canonical_drug(antibiotic, synonyms)
+    matches = frame["antibiotic"].fillna("").map(
+        lambda name: canonical_drug(name, synonyms) == wanted
+    )
+    subset = frame[matches].copy()
+    subset["label"] = (
+        subset["resistant_phenotype"].fillna("").str.strip().str.lower().map(PHENOTYPE_MAP)
+    )
+    subset = subset.dropna(subset=["label"])
+    subset["label"] = subset["label"].astype(int)
+    return subset, wanted
+
+
+def _conflicted_ids(subset: pd.DataFrame) -> set[str]:
+    """Genome ids carrying more than one distinct label in *subset*."""
+    agreement = subset.groupby("genome_id")["label"].nunique()
+    return set(agreement[agreement > 1].index)
+
+
+def conflicted_genomes(
+    frame: pd.DataFrame,
+    antibiotic: str,
+    synonyms: Mapping[str, Iterable[str]] | None = None,
+) -> pd.DataFrame:
+    """The genomes :func:`harmonise_phenotypes` drops, and how they disagree.
+
+    Without this the dropped genomes leave no trace at all: the labelled table
+    simply lacks them, and nothing downstream can tell a genome that was never
+    measured from one that was measured twice and answered differently. For
+    *M. tuberculosis* that is 11,263 genomes against 33,179 kept — a quarter of
+    the collection, discarded silently.
+
+    One row per dropped genome, with the counts that make the disagreement
+    legible: a genome measured nine times susceptible and once resistant is a
+    different object from one measured once each way, and only the counts say
+    which it is. ``methods`` carries the distinct ``laboratory_typing_method``
+    values behind those rows, ``;``-joined, because disagreement between two
+    methods and disagreement within one are different findings.
+
+    No label is derived here, by majority or otherwise. A majority vote over a
+    genome that contradicts itself is a coin flip wearing a label's clothes,
+    and on an even split it returns whichever class the rounding rule happens
+    to favour — measured on 75 of these genomes, that artefact produced a
+    plausible-looking resistance rate that meant nothing.
+    """
+    if frame.empty:
+        return pd.DataFrame(columns=CONFLICT_COLUMNS)
+
+    subset, wanted = _binary_labels(frame, antibiotic, synonyms)
+    conflicted = _conflicted_ids(subset)
+    if not conflicted:
+        return pd.DataFrame(columns=CONFLICT_COLUMNS)
+
+    rows = subset[subset["genome_id"].isin(conflicted)]
+    out = rows.groupby("genome_id", as_index=False).agg(
+        n_measurements=("label", "size"),
+        n_resistant=("label", "sum"),
+    )
+    out["n_susceptible"] = out["n_measurements"] - out["n_resistant"]
+    if "laboratory_typing_method" in rows.columns:
+        methods = (
+            rows.assign(
+                _method=rows["laboratory_typing_method"].fillna("").astype(str).str.strip()
+            )
+            .groupby("genome_id")["_method"]
+            .agg(lambda names: ";".join(sorted({name for name in names if name})))
+        )
+        out["methods"] = out["genome_id"].map(methods).fillna("")
+    else:
+        out["methods"] = ""
+    out["antibiotic"] = wanted
+    return out[CONFLICT_COLUMNS].sort_values("genome_id").reset_index(drop=True)
+
+
 def harmonise_phenotypes(
     frame: pd.DataFrame,
     antibiotic: str,
@@ -292,7 +394,10 @@ def harmonise_phenotypes(
     """Reduce raw AMR rows to one binary label per genome.
 
     Genomes with contradictory measurements for the same antibiotic are dropped
-    outright; a coin flip between ``R`` and ``S`` is not a label.
+    outright; a coin flip between ``R`` and ``S`` is not a label. Which genomes
+    those were is recoverable through :func:`conflicted_genomes`, which reads
+    the same frame through the same matching; stage 01 writes its table beside
+    ``labels.tsv``.
 
     Rows are selected by :func:`amrml.drugs.same_drug`, not by string equality,
     so a config naming TB-Profiler's ``rifampicin`` still finds BV-BRC's
@@ -306,22 +411,15 @@ def harmonise_phenotypes(
     if frame.empty:
         return pd.DataFrame(columns=["genome_id", "antibiotic", "label"])
 
-    wanted = canonical_drug(antibiotic, synonyms)
-    matches = frame["antibiotic"].fillna("").map(
-        lambda name: canonical_drug(name, synonyms) == wanted
-    )
-    subset = frame[matches].copy()
-    subset["label"] = (
-        subset["resistant_phenotype"].fillna("").str.strip().str.lower().map(PHENOTYPE_MAP)
-    )
-    subset = subset.dropna(subset=["label"])
-    subset["label"] = subset["label"].astype(int)
+    subset, wanted = _binary_labels(frame, antibiotic, synonyms)
 
-    agreement = subset.groupby("genome_id")["label"].nunique()
-    conflicted = set(agreement[agreement > 1].index)
+    conflicted = _conflicted_ids(subset)
     if conflicted:
         LOGGER.warning(
-            "dropping %d genome(s) with conflicting %s phenotypes", len(conflicted), antibiotic
+            "dropping %d genome(s) with conflicting %s phenotypes; "
+            "conflicted_genomes() lists them",
+            len(conflicted),
+            antibiotic,
         )
     subset = subset[~subset["genome_id"].isin(conflicted)]
 

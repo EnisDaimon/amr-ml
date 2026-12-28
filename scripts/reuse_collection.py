@@ -35,7 +35,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "src"))
 
 import pandas as pd
 
-from amrml.bvbrc import fetch_amr_phenotypes, harmonise_phenotypes
+from amrml.bvbrc import conflicted_genomes, fetch_amr_phenotypes, harmonise_phenotypes
 from amrml.config import load_config
 
 LOGGER = logging.getLogger("reuse_collection")
@@ -47,6 +47,7 @@ LOGGER = logging.getLogger("reuse_collection")
 DEPENDENCY_ORDER = [
     "01_fetch/labels.tsv",
     "01_fetch/phenotypes.tsv",
+    "01_fetch/conflicted.tsv",
     "01_fetch/downloaded.txt",
     "01_fetch/genomes_pass.txt",
     "01_fetch/qc.tsv",
@@ -127,6 +128,15 @@ def main(argv: list[str] | None = None) -> int:
     (target_work / "02_annotate").mkdir(parents=True, exist_ok=True)
 
     kept.to_csv(target_work / "01_fetch" / "labels.tsv", sep="\t", index=False)
+    # Stage 01 declares this file as an output, so leaving it out would make
+    # snakemake re-run the fetch it is the point of this script to skip. Scoped
+    # to the inherited genomes, like the labels beside it.
+    conflicted = conflicted_genomes(raw, antibiotic)
+    conflicted = conflicted[conflicted["genome_id"].isin(inherited)]
+    conflicted.to_csv(target_work / "01_fetch" / "conflicted.tsv", sep="\t", index=False)
+    LOGGER.info(
+        "%d inherited genome(s) contradict themselves on %s", len(conflicted), antibiotic
+    )
     raw[raw["genome_id"].isin(keep)].to_csv(
         target_work / "01_fetch" / "phenotypes.tsv", sep="\t", index=False
     )

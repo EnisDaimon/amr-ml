@@ -85,12 +85,14 @@
 #       --drop-prefix pncA --drop-prefix rpsL --drop-prefix rrs \
 #       --drop-group coresistance --label coresistance
 #
-# NOT runnable from this file alone: the conflicted-genome stratum. The design
-# recorded for this run is to train on the clean genomes and then *report* what
-# the model predicts for the 11,263 that contradict themselves, instead of
-# discarding them. `harmonise_phenotypes` drops them without writing down which
-# they were, so nothing downstream can score them. This config covers the clean
-# stratum only; the stratum needs stage 01 to write the dropped ids out first.
+# PARTLY runnable from this file. The design recorded for this run is to train
+# on the clean genomes and then *report* what the model predicts for the 11,263
+# that contradict themselves, instead of discarding them. Stage 01 now writes
+# those genomes to `conflicted.tsv` with the counts behind each disagreement,
+# so they are no longer lost — but this config still trains and scores on the
+# clean stratum only. Carrying the conflicted genomes through annotation and
+# into a prediction report is a further change: every stage below 01 keys off
+# `labels.tsv`, and these genomes have no label by construction.
 #
 # One measurement on it exists already and is worth carrying into that work. Of
 # the 300 sampled genomes, 75 fall in the conflicted stratum, and they carry a
