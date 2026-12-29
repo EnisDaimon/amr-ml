@@ -232,6 +232,71 @@ def nested_cv(
     )
 
 
+def fit_final_model(
+    features: FeatureMatrix,
+    y: np.ndarray,
+    groups: np.ndarray,
+    model_name: str,
+    scheme: str,
+    inner_folds: int = 3,
+    seed: int = 42,
+    grid_scale: str = "default",
+    select_k: int = 5_000,
+    class_weight: str | None = "balanced",
+    scoring: str = "roc_auc",
+) -> tuple[object, dict, str]:
+    """Fit one model on the whole labelled set, for scoring genomes outside it.
+
+    :func:`nested_cv` deliberately never produces a usable estimator: every
+    model it fits is thrown away after its fold is scored, because the number
+    being measured is how the *procedure* generalises, not how one fitted
+    object performs. Scoring genomes that were never in the labelled set is the
+    opposite task, and it needs exactly one estimator.
+
+    Hyperparameters are chosen on grouped inner folds over the whole labelled
+    set, by the same :func:`inner_splits` the nested loop uses, so the choice
+    respects population structure. Note what this does *not* give: an honest
+    error estimate for the genomes it goes on to score. The folds that produced
+    the reported AUROC are gone, and these genomes have no label to score
+    against. Whatever it predicts is a prediction, never a measurement.
+
+    Returns the fitted estimator, the chosen parameters, and the inner scheme
+    actually used — which can fall back to random folds, and the caller should
+    record it when it does.
+    """
+    X = features.matrix
+    estimator, grid = build_model(
+        model_name,
+        seed=seed,
+        class_weight=class_weight,
+        select_k=select_k,
+        grid_scale=grid_scale,
+    )
+    estimator = clamp_select_k(estimator, X.shape[1])
+
+    n_inner = effective_n_splits(scheme, groups, inner_folds)
+    folds, inner_scheme = inner_splits(scheme, y, groups, n_splits=n_inner, seed=seed)
+    search = GridSearchCV(
+        clone(estimator),
+        grid,
+        scoring=scoring,
+        cv=folds,
+        n_jobs=1,
+        refit=True,
+        error_score="raise",
+    )
+    search.fit(X, y)
+    LOGGER.info(
+        "final %s fitted on %d genomes (%s inner folds, %s): %s",
+        model_name,
+        X.shape[0],
+        len(folds),
+        inner_scheme,
+        search.best_params_,
+    )
+    return search.best_estimator_, dict(search.best_params_), inner_scheme
+
+
 def evaluate_baselines(
     features: FeatureMatrix,
     y: np.ndarray,

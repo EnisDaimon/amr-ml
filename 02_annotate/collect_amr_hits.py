@@ -56,11 +56,17 @@ def main(argv: list[str] | None = None) -> int:
     hits = combine_hits(frames) if frames else pd.DataFrame(columns=HIT_COLUMNS)
     hits.to_csv(outdir / "amr_hits.tsv", sep="\t", index=False)
 
-    if hits.empty:
+    # Prevalence is a property of the labelled collection, so both halves of the
+    # fraction have to come from it. `amr_hits.tsv` can also carry the
+    # prediction stratum — those genomes are annotated by the same rule — and
+    # counting them in the numerator while dividing by the labelled count alone
+    # reported prevalences above 1.
+    labelled_hits = hits[hits["genome_id"].isin(genome_ids)] if not hits.empty else hits
+    if labelled_hits.empty:
         prevalence = pd.DataFrame(columns=["gene_symbol", "genomes", "prevalence"])
     else:
         prevalence = (
-            hits.groupby("gene_symbol", as_index=False)
+            labelled_hits.groupby("gene_symbol", as_index=False)
             .agg(genomes=("genome_id", "nunique"))
             .sort_values("genomes", ascending=False)
         )

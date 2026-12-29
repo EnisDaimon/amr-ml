@@ -6,6 +6,10 @@ rule fetch_metadata:
         labels=FETCH / "labels.tsv",
         phenotypes=FETCH / "phenotypes.tsv",
         conflicted=FETCH / "conflicted.tsv",
+        # The sampled prediction stratum. Written empty when the stratum is
+        # off, so this rule has one set of outputs whatever the profile asks
+        # for; `rule all` is what decides whether anything consumes it.
+        stratum=FETCH / "conflicted_sample.txt",
     params:
         py=PY,
         cfg=CONFIG_PATH,
@@ -36,6 +40,9 @@ checkpoint qc:
         pass_list=FETCH / "genomes_pass.txt",
         table=FETCH / "qc.tsv",
         failures=FETCH / "qc_failures.tsv",
+        # The stratum's own pass list, held to the same thresholds and kept out
+        # of `pass_list` so that no label-aware stage can read it by accident.
+        stratum_list=FETCH / "conflicted_pass.txt",
     params:
         py=PY,
         cfg=CONFIG_PATH,

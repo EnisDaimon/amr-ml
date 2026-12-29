@@ -41,7 +41,7 @@ rule amr_genes_one:
 
 
 def amr_hit_tables(wildcards):
-    genomes = passing_genomes(wildcards)
+    genomes = annotated_genomes(wildcards)
     return expand(str(ANNOTATE / "hits" / "{genome}.tsv"), genome=genomes) + expand(
         str(ANNOTATE / "lineage" / "{genome}.tsv"), genome=genomes
     )

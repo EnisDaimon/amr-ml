@@ -85,14 +85,30 @@
 #       --drop-prefix pncA --drop-prefix rpsL --drop-prefix rrs \
 #       --drop-group coresistance --label coresistance
 #
-# PARTLY runnable from this file. The design recorded for this run is to train
-# on the clean genomes and then *report* what the model predicts for the 11,263
-# that contradict themselves, instead of discarding them. Stage 01 now writes
-# those genomes to `conflicted.tsv` with the counts behind each disagreement,
-# so they are no longer lost — but this config still trains and scores on the
-# clean stratum only. Carrying the conflicted genomes through annotation and
-# into a prediction report is a further change: every stage below 01 keys off
-# `labels.tsv`, and these genomes have no label by construction.
+# The conflicted-genome stratum is runnable from this file. The design recorded
+# for this run was to train on the clean genomes and then *report* what the
+# model predicts for the 11,263 that contradict themselves, instead of
+# discarding them; `data.conflicted_stratum` below turns that on and
+# `data.conflicted_max` bounds it. 500 of the 11,263, seeded, because the full
+# set is a second collection's worth of downloading and answers the same
+# question.
+#
+# Nothing in this stratum reaches the model. Not the labels — there are none —
+# and not the feature space either: the training matrix is built from the
+# labelled genomes alone, and these are projected onto its columns afterwards.
+# That is what keeps the numbers comparable with the four completed runs.
+#
+# What it cannot be is a held-out test set. These genomes have no label to be
+# scored against, and they share lineages with the training set; the stratum
+# table's `cluster_in_training` column says so per genome. Every figure the
+# stage produces is a prediction, and the report's section says that first.
+#
+# The prediction to read it against is already measured: the curated rpoB rule
+# reaches 0.9800 balanced accuracy on the clean stratum, and carries a variant
+# in 20.0% of the sampled conflicted genomes against 34.7% of the clean ones.
+# If the model splits the stratum confidently and agrees with that rule, the
+# contradictions were curation noise. If it puts them near 0.5, they are
+# borderline isolates and the laboratories disagreed for a reason.
 #
 # One measurement on it exists already and is worth carrying into that work. Of
 # the 300 sampled genomes, 75 fall in the conflicted stratum, and they carry a
@@ -117,6 +133,11 @@ data:
   taxon_id: 1773
   antibiotic: rifampin
   max_genomes: 500
+  # See the header: the genomes that contradict themselves, carried through the
+  # run and scored rather than dropped. 500 of 11,263, sampled with
+  # `project.seed`.
+  conflicted_stratum: true
+  conflicted_max: 500
   min_per_class: 50
   # `rifampin`, not `rifampicin`, and the spelling is load-bearing in both
   # directions. BV-BRC's phenotypes say rifampin (151,630 rows; `rifampicin`

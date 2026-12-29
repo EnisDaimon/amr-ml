@@ -29,6 +29,28 @@ data:
   # Refuse to run on a collection too small or too imbalanced to learn from.
   min_per_class: 100
 
+  # The prediction stratum: genomes whose measurements contradict each other,
+  # carried through the run and scored, instead of dropped at stage 01.
+  #
+  # They cannot be trained on — a genome measured both resistant and
+  # susceptible has no label, and a majority vote over it is a coin toss
+  # wearing a label's clothes. What the model says about them is still worth
+  # having: near 0.5 means they are genuinely borderline isolates, a confident
+  # split means the disagreement is curation noise. `conflicted.tsv` records
+  # them whether or not this is on; this switch decides whether their
+  # assemblies are fetched, annotated and scored.
+  #
+  # Off by default. It costs a download and an annotation per genome, and on a
+  # collection where almost nothing conflicts it buys nothing: of the four
+  # completed runs, S. aureus/oxacillin had 93% of genomes carrying exactly one
+  # labelled row, so there was nothing to put in a stratum.
+  conflicted_stratum: false
+  # How many of them to carry. The full set is 11,263 for M. tuberculosis and
+  # rifampin, which is a second collection's worth of downloading; a seeded
+  # sample answers the same question. Sampled from `conflicted.tsv` with
+  # `project.seed`, so the same config always carries the same genomes.
+  conflicted_max: 500
+
 qc:
   max_contigs: 500
   min_n50: 20000
@@ -167,6 +189,20 @@ model:
     outer_folds: 5
     inner_folds: 3
     schemes: [random, phylogeny_aware]
+
+  # Which model scores `data.conflicted_stratum`, and under which scheme its
+  # hyperparameters are chosen. One fitted model is needed and nested CV
+  # produces none — every estimator it fits is discarded once its fold is
+  # scored, because what it measures is how the procedure generalises.
+  #
+  # The scheme matters less here than it looks: it only governs the inner
+  # folds that pick hyperparameters. No fold structure can make these
+  # predictions honest, because the stratum genomes share lineages with the
+  # training set and have no label to be scored against. The stratum table
+  # carries a `cluster_in_training` column saying so per genome.
+  stratum:
+    model: gradient_boosting
+    scheme: phylogeny_aware
 
 interpret:
   top_n: 50

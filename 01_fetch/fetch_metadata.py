@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Stage 01 — collect genome metadata and AMR phenotypes.
 
-Writes ``genomes.tsv``, ``phenotypes.tsv`` and ``labels.tsv`` into the stage
-directory.  With ``data.source: simulated`` the whole collection — assemblies
+Writes ``genomes.tsv``, ``phenotypes.tsv``, ``labels.tsv``, ``conflicted.tsv``
+and ``conflicted_sample.txt`` into the stage directory. The last two are the
+genomes that carry no label: the record of all of them, and the sample carried
+through the rest of the run when ``data.conflicted_stratum`` is on.  With ``data.source: simulated`` the whole collection — assemblies
 included — is generated locally, which is what makes ``--profile test`` run
 offline in seconds.
 """
@@ -54,6 +56,9 @@ def main(argv: list[str] | None = None) -> int:
             n_accessory_genes=int(config.get("data.simulate.n_accessory_genes", 40)),
             confounded_lineage_effect=float(
                 config.get("data.simulate.confounded_lineage_effect", 3.2)
+            ),
+            conflicted_fraction=float(
+                config.get("data.simulate.conflicted_fraction", 0.0)
             ),
             seed=config.seed,
             antibiotic=antibiotic,
@@ -121,6 +126,31 @@ def main(argv: list[str] | None = None) -> int:
                 "and must not intersect"
             )
 
+    # The prediction stratum, when the profile asks for one: a seeded sample of
+    # the genomes that carry no label, written as a plain id list because that
+    # is what the download and QC steps consume. Written even when the stratum
+    # is off, empty, so that every run has the same stage-01 outputs and the
+    # workflow needs no branch — the same reason `conflicted.tsv` is
+    # unconditional.
+    stratum: list[str] = []
+    if bool(config.get("data.conflicted_stratum", False)) and not conflicted.empty:
+        want = int(config.get("data.conflicted_max", 500))
+        pool = conflicted.sort_values("genome_id")
+        stratum = (
+            pool.sample(min(len(pool), want), random_state=config.seed)["genome_id"]
+            .sort_values()
+            .tolist()
+        )
+        LOGGER.info(
+            "prediction stratum: carrying %d of %d unlabellable genomes (seed %d)",
+            len(stratum),
+            len(conflicted),
+            config.seed,
+        )
+    (outdir / "conflicted_sample.txt").write_text(
+        "\n".join(stratum) + ("\n" if stratum else ""), encoding="utf-8"
+    )
+
     minimum = int(config.get("data.min_per_class", 0))
     counts = labels["label"].value_counts().to_dict()
     LOGGER.info("labels for %s: %s", antibiotic, counts)
@@ -154,8 +184,25 @@ def main(argv: list[str] | None = None) -> int:
             target,
             surplus,
         )
-        genomes = fetch_metadata_for_genomes(sampled["genome_id"].tolist())
+        # Metadata for the stratum too, in the same query: `run_qc` reads its
+        # CheckM columns from this table, and a genome with no row there passes
+        # the contamination filter by default. Scoring a stratum held to a
+        # weaker QC bar than the training set would make any difference between
+        # them unreadable.
+        genomes = fetch_metadata_for_genomes(sampled["genome_id"].tolist() + stratum)
         order = {gid: i for i, gid in enumerate(sampled["genome_id"])}
+        if stratum:
+            returned = set(genomes["genome_id"])
+            dropped = [gid for gid in stratum if gid not in returned]
+            if dropped:
+                LOGGER.warning(
+                    "%d stratum genome(s) have no metadata and are dropped from it",
+                    len(dropped),
+                )
+                stratum = [gid for gid in stratum if gid in returned]
+                (outdir / "conflicted_sample.txt").write_text(
+                    "\n".join(stratum) + ("\n" if stratum else ""), encoding="utf-8"
+                )
         labels = labels[labels["genome_id"].isin(genomes["genome_id"])].copy()
         labels = labels.sort_values(by="genome_id", key=lambda c: c.map(order)).reset_index(
             drop=True

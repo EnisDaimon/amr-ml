@@ -46,16 +46,42 @@ def main(argv: list[str] | None = None) -> int:
             )
 
     verdicts = apply_filters(stats, config)
+
+    # Two pass lists, from one set of verdicts and one set of thresholds. The
+    # prediction stratum is held to exactly the same bar as the labelled
+    # genomes — otherwise any difference the run reports between the two could
+    # be a difference in assembly quality — but it must not enter
+    # `genomes_pass.txt`, which is what every label-aware step reads. Stage 03
+    # would otherwise let these genomes help choose which feature columns
+    # exist, and the training matrix would stop matching a labelled-only run's.
+    stratum_path = stagedir / "conflicted_sample.txt"
+    stratum = set(stratum_path.read_text(encoding="utf-8").split()) if stratum_path.exists() else set()
+    verdicts["stratum"] = verdicts["genome_id"].isin(stratum)
     verdicts.to_csv(stagedir / "qc.tsv", sep="\t", index=False)
 
-    failures = summarise_failures(verdicts)
+    labelled = verdicts[~verdicts["stratum"]]
+    failures = summarise_failures(labelled)
     failures.to_csv(stagedir / "qc_failures.tsv", sep="\t", index=False)
 
-    passed = verdicts.loc[verdicts["qc_pass"], "genome_id"].tolist()
+    passed = labelled.loc[labelled["qc_pass"], "genome_id"].tolist()
     if not passed:
         raise SystemExit("every genome failed QC — check the thresholds in config.yaml")
     (stagedir / "genomes_pass.txt").write_text("\n".join(passed) + "\n", encoding="utf-8")
-    LOGGER.info("%d/%d genomes passed QC", len(passed), len(verdicts))
+    LOGGER.info("%d/%d labelled genomes passed QC", len(passed), len(labelled))
+
+    stratum_rows = verdicts[verdicts["stratum"]]
+    stratum_passed = stratum_rows.loc[stratum_rows["qc_pass"], "genome_id"].tolist()
+    (stagedir / "conflicted_pass.txt").write_text(
+        "\n".join(stratum_passed) + ("\n" if stratum_passed else ""), encoding="utf-8"
+    )
+    if len(stratum_rows):
+        LOGGER.info(
+            "%d/%d stratum genomes passed QC (%.1f%% against the labelled set's %.1f%%)",
+            len(stratum_passed),
+            len(stratum_rows),
+            100.0 * len(stratum_passed) / len(stratum_rows),
+            100.0 * len(passed) / max(len(labelled), 1),
+        )
     return 0
 
 

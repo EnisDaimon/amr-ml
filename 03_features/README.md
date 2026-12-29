@@ -74,3 +74,45 @@ the four completed runs produced, and should be read that way.
 **A genome the lineage table does not cover stops the run.** A groups vector
 shorter than the feature matrix is a leak, not a warning, so the stage checks
 that every genome in `genomes_pass.txt` has a row and names the ones that do not.
+
+
+## The prediction stratum's matrix
+
+`project_stratum.py` builds a second matrix, for the genomes that carry no
+label, and does it apart from `build_matrices.py` on purpose.
+
+**Every filter in `build_matrices.py` reads the whole matrix.** Minimum
+frequency, maximum frequency, `collapse_identical`, the feature cap: each
+decides which columns survive by looking at every row. A genome in that matrix
+therefore helps choose the feature space, whether or not it has a label. Let
+the stratum in and the training matrix is no longer the one a labelled-only run
+would produce, the four completed runs are no longer comparable, and nothing
+raises — the run finishes and reports a number.
+
+So the stratum is built separately and **projected onto the columns the
+labelled collection chose**, by name and in the trained order. Handing an
+estimator the right columns in the wrong order produces a probability for every
+genome and no error at all, which is why the projection is by name and the
+prediction stage refuses a matrix whose column list is not identical.
+
+Three things the projection cannot do better, all recorded in
+`stratum_feature_summary.tsv`:
+
+- **A training feature the stratum does not carry becomes zero.** That is the
+  correct reading — the column exists because a *training* genome had that gene
+  or k-mer — but a stratum that carries almost none of them is being compared
+  against a zero vector rather than scored, and the `carried` and `empty`
+  counts are the only way to notice.
+- **A feature only the stratum has is dropped.** The model has no coefficient
+  for it.
+- **A whole feature set the stratum could not build stops the run.** Panaroo's
+  pan-genome and unitig-counter's unitigs are joint analyses over the labelled
+  assemblies; a genome they never saw cannot be given zeros, because absence
+  from an analysis is not absence of a gene.
+
+One honest caveat with no fix: `collapse_identical` names a surviving column
+after the lexicographically smallest member of its group, and the group's
+members are identical *across the training rows only*. For a stratum genome
+they may differ, and the projection reads the representative alone. That is
+what a unitig caller does when it walks the de Bruijn graph, and there is no
+more consistent choice available.

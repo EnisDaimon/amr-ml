@@ -62,6 +62,15 @@ class SimulationSpec:
     #: tail of singletons, which is what a public genome database looks like.
     lineage_size_exponent: float = 1.0
     baseline_logit: float = -4.0
+    #: Fraction of genomes given a second, contradicting measurement, so that
+    #: the simulated collection contains an unlabellable stratum. Zero keeps the
+    #: old behaviour exactly: one row per genome, every genome labelled.
+    #:
+    #: It exists because the prediction stratum is otherwise untestable offline.
+    #: Real collections produce these genomes in quantity — 11,263 of 44,442 for
+    #: *M. tuberculosis* and rifampin — and a code path that only ever runs
+    #: against the network is a code path that breaks without anyone noticing.
+    conflicted_fraction: float = 0.0
     seed: int = 42
     countries: tuple[str, ...] = ("Turkey", "Germany", "India", "Brazil", "USA")
     years: tuple[int, int] = (2012, 2023)
@@ -172,6 +181,13 @@ def simulate_collection(spec: SimulationSpec, outdir: str | Path) -> dict:
     (outdir / "genomes").mkdir(parents=True, exist_ok=True)
     rng = np.random.default_rng(spec.seed)
 
+    # A stream of its own for the contradictory records. Drawing them from
+    # `rng` would consume numbers the genomes are built from, so turning the
+    # stratum on would silently change every sequence after the first
+    # contradiction — and then the stratum and the labelled set would differ in
+    # their biology, not just in their paperwork.
+    conflict_rng = np.random.default_rng(spec.seed + 977)
+
     amr_markers = _marker_sequences(spec)
     accessory_markers = _accessory_sequences(spec)
 
@@ -263,6 +279,20 @@ def simulate_collection(spec: SimulationSpec, outdir: str | Path) -> dict:
                 "laboratory_typing_method": "Simulated",
             }
         )
+        if spec.conflicted_fraction and conflict_rng.random() < spec.conflicted_fraction:
+            # A second measurement that contradicts the first. Drawn after the
+            # first so that the genome's true state still decided its sequence:
+            # these genomes are not noise, they are genomes whose *record* is
+            # contradictory, which is the thing being simulated.
+            phenotype_rows.append(
+                {
+                    "genome_id": genome_id,
+                    "antibiotic": spec.antibiotic,
+                    "resistant_phenotype": "Susceptible" if resistant else "Resistant",
+                    "measurement": "",
+                    "laboratory_typing_method": "Simulated, second laboratory",
+                }
+            )
         carriage_rows.append({"genome_id": genome_id, "markers": sorted(present)})
 
     pd.DataFrame(genome_rows).to_csv(outdir / "genomes.tsv", sep="\t", index=False)

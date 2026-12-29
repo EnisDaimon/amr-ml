@@ -60,6 +60,50 @@ class FeatureMatrix:
             kind=self.kind,
         )
 
+    def project_onto(self, feature_names: list[str]) -> FeatureMatrix:
+        """Re-express these genomes in *feature_names*, in that order.
+
+        For scoring genomes the model never trained on. A matrix built from a
+        different set of genomes has its own column vocabulary — its own
+        accessory genes, its own k-mers — and an estimator fitted on the
+        training matrix can only be handed columns in the exact order it saw.
+
+        A training feature this matrix does not carry becomes an all-zero
+        column, which is the right reading: the column exists because some
+        training genome had that gene or k-mer, and its absence here means
+        these genomes do not. A feature this matrix carries and the training
+        matrix does not is dropped, which is the only option — the model has no
+        coefficient for it.
+
+        The caller should say how many columns came out empty. A stratum that
+        carries almost none of the training features is not being scored, it is
+        being compared against a zero vector, and the number is the only way to
+        notice.
+        """
+        own = {name: i for i, name in enumerate(self.feature_names)}
+        pairs = [
+            (own[name], target)
+            for target, name in enumerate(feature_names)
+            if name in own
+        ]
+        # A selection matrix rather than column-by-column assembly: each target
+        # column draws from at most one source column, so the product stays
+        # binary and scipy does the work.
+        selection = sparse.csr_matrix(
+            (
+                np.ones(len(pairs), dtype=np.int8),
+                ([source for source, _ in pairs], [target for _, target in pairs]),
+            ),
+            shape=(len(self.feature_names), len(feature_names)),
+            dtype=np.int8,
+        )
+        return FeatureMatrix(
+            matrix=(self.matrix @ selection).tocsr(),
+            genome_ids=list(self.genome_ids),
+            feature_names=list(feature_names),
+            kind=self.kind,
+        )
+
     def filter_by_frequency(
         self, min_frequency: float, max_frequency: float
     ) -> FeatureMatrix:

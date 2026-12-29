@@ -46,6 +46,16 @@ def main(argv: list[str] | None = None) -> int:
 
     labels = pd.read_csv(stagedir / "labels.tsv", sep="\t", dtype={"genome_id": str})
     genome_ids = labels["genome_id"].tolist()
+    # The prediction stratum shares this directory and this download pass. It
+    # has to: stage 02 resolves an assembly as `genomes/<id>.fna` and annotating
+    # the stratum through a second path would mean a second code path for the
+    # thing that has to be identical between the two sets. What keeps them
+    # apart is the pass lists `run_qc.py` writes, not where the FASTA sits.
+    stratum_path = stagedir / "conflicted_sample.txt"
+    stratum = stratum_path.read_text(encoding="utf-8").split() if stratum_path.exists() else []
+    if stratum:
+        LOGGER.info("%d labelled genomes plus %d in the prediction stratum", len(genome_ids), len(stratum))
+        genome_ids = genome_ids + [gid for gid in stratum if gid not in set(genome_ids)]
     # No implicit cap here: labels.tsv already holds the sampled working set,
     # and trimming it before QC would throw away the surplus that exists so
     # that QC failures do not starve the target size.

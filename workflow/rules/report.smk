@@ -12,6 +12,16 @@ rule report:
         top=INTERPRET / "top_features.tsv",
         clusters=FEATURES / "clusters.tsv",
         qc=FETCH / "qc_failures.tsv",
+        # Only when the run has a stratum: the report's section on it is written
+        # from these two files, and a run without one must not wait for them.
+        **(
+            {
+                "stratum": str(MODEL / "stratum_predictions.tsv"),
+                "stratum_summary": str(MODEL / "stratum_summary.json"),
+            }
+            if STRATUM
+            else {}
+        ),
     output:
         done=REPORT / "report.done",
     params:

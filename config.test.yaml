@@ -10,6 +10,8 @@ project:
 
 data:
   source: simulated
+  # On, because this is the profile that has to prove the stratum works.
+  conflicted_stratum: true
   min_per_class: 5
   simulate:
     # Enough lineages that grouped folds still have both classes on each side;
@@ -24,6 +26,11 @@ data:
     # that random K-fold mistakes for skill.
     confounded_lineage_effect: 7.0
     confounded_carriage: 0.05
+    # A sixth of the collection gets a second, contradicting measurement, so
+    # that this profile exercises the prediction stratum. Without it the
+    # stratum's code path — the projection onto the trained columns, the final
+    # fit, the report section — would only ever run against the network.
+    conflicted_fraction: 0.15
 
 qc:
   # Simulated assemblies are ~20 kb, not 5 Mb.

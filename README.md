@@ -34,7 +34,7 @@ This pipeline reports both numbers, side by side, for every model:
 The difference between them is the headline output.
 
 > **Status.** The pipeline is complete and runs end to end on both simulated and
-> real data, and all 334 tests pass. The worked example shown below comes from the
+> real data, and all 356 tests pass. The worked example shown below comes from the
 > **simulated** test profile, which is the only setting where the true causal
 > features are known and the claims can therefore be checked. The real 708-genome
 > runs — ciprofloxacin and levofloxacin — are in [`docs/pilot.md`](docs/pilot.md),
@@ -151,13 +151,46 @@ QC is a Snakemake checkpoint and where the labels are allowed to enter.
 06_report/       figures and the versioned report
 src/amrml/       the library the stage scripts are thin wrappers around
 workflow/        Snakemake rules, profiles, conda environments
-tests/           334 tests, including an end-to-end run
+tests/           356 tests, including an end-to-end run
 config.yaml      every pipeline parameter
 config.test.yaml the test profile, as an `extends:` overlay
 ```
 
 Each numbered directory has its own README stating inputs, outputs, the external
 tools it needs and the decisions worth knowing.
+
+## Genomes that carry no label
+
+A genome measured resistant once and susceptible once has no label. A majority
+vote over it is a coin toss wearing a label's clothes, and on an even split it
+returns whichever class the rounding rule favours — so stage 01 refuses to
+label them. For *M. tuberculosis* and rifampin that is **11,263** genomes
+against 33,179 kept, a quarter of the collection.
+
+They are recorded in `conflicted.tsv` either way, with the counts behind each
+disagreement and no `label` column. With `data.conflicted_stratum` on they are
+also carried through the run and scored: a **prediction stratum**, reported
+separately and never trained on.
+
+The reason to bother is that the shape of the answer is informative whichever
+way it comes out. Probabilities near 0.5 say these are genuinely borderline
+isolates, which is what a low-level `rpoB` variant looks like at the bench —
+two technicians, two breakpoint calls. A confident split says the contradiction
+was curation noise and some of those genomes are recoverable. Both readings are
+checked against the curated determinant rule, which *is* measurable.
+
+What holds it up is that the stratum touches nothing label-aware. It shares the
+assembly directory and the annotation rule with everything else — those are the
+steps that must be identical between the two sets — and is kept out of
+`genomes_pass.txt`, out of the training matrix, and out of the feature
+selection that chooses the matrix's columns. It is projected onto those columns
+afterwards instead. Stage 03's filters all read the whole matrix, so a genome
+inside it helps choose the feature space whether or not it has a label, and
+letting these in would quietly make this run incomparable with the four before
+it.
+
+It is not a held-out test set and the report says so before anything else: no
+label to score against, and lineages shared with the training genomes.
 
 ## The cross-validation argument
 
@@ -254,7 +287,7 @@ pytest -m "not slow"
 pytest
 ```
 
-334 tests. The ones that matter most:
+356 tests. The ones that matter most:
 
 - **`test_cv.py`** — grouped folds share no cluster; random folds demonstrably
   do; every genome is tested exactly once; single-class folds are dropped.
@@ -267,6 +300,11 @@ pytest
   once per configuration, and that a rerun gets its own directory.
 - **`test_metrics.py`** — the two error rates against a hand-built confusion
   matrix.
+- **`test_prediction_stratum.py`** — the unlabellable genomes never reach the
+  training matrix, the scored matrix carries the trained columns in the trained
+  order, a feature set the stratum could not build stops the run instead of
+  being filled with zeros, and turning the stratum on does not change a single
+  simulated sequence.
 - **`test_documented_numbers.py`** — every figure in this README,
   `BENCHMARK.md` and `docs/pilot.md` re-derived from the committed reports,
   including the headline paragraph above and the test count in this sentence,

@@ -72,6 +72,17 @@ def main(argv: list[str] | None = None) -> int:
     qc_path = fetch_dir / "qc_failures.tsv"
     qc_summary = pd.read_csv(qc_path, sep="\t") if qc_path.exists() else None
 
+    # The prediction stratum, when the run produced one. Both files or neither:
+    # the table without its summary would be a column of probabilities with
+    # nothing saying what they are.
+    stratum_path = model_dir / "stratum_predictions.tsv"
+    stratum_summary_path = model_dir / "stratum_summary.json"
+    stratum = stratum_summary = None
+    if stratum_path.exists() and stratum_summary_path.exists():
+        stratum = pd.read_csv(stratum_path, sep="\t", dtype={"genome_id": str})
+        stratum_summary = json.loads(stratum_summary_path.read_text(encoding="utf-8"))
+        LOGGER.info("including the prediction stratum: %d genomes", len(stratum))
+
     figures = {
         "roc": plot_roc(predictions, outdir / "figures" / "roc.png").relative_to(outdir).as_posix(),
         "pr": plot_pr(predictions, outdir / "figures" / "pr.png").relative_to(outdir).as_posix(),
@@ -96,6 +107,8 @@ def main(argv: list[str] | None = None) -> int:
         concordance=concordance,
         qc_summary=qc_summary,
         figures=figures,
+        stratum=stratum,
+        stratum_summary=stratum_summary,
     )
 
     # Keep the inputs beside the report so it stands on its own.
@@ -107,6 +120,8 @@ def main(argv: list[str] | None = None) -> int:
         interpret_dir / "top_features.tsv",
         features_dir / "cluster_summary.tsv",
         features_dir / "feature_summary.tsv",
+        model_dir / "stratum_predictions.tsv",
+        model_dir / "stratum_summary.json",
     ):
         if source.exists():
             shutil.copy2(source, outdir / source.name)

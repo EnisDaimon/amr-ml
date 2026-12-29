@@ -52,3 +52,25 @@ rule cluster_population:
         FEATURES / "logs" / "cluster_population.log",
     shell:
         "{params.py} 03_features/cluster_population.py --config {params.cfg} > {log} 2>&1"
+
+
+rule project_stratum:
+    """The unlabelled genomes, re-expressed in the trained matrix's columns.
+
+    Depends on `features.npz` rather than building beside it: the columns are
+    chosen by the labelled collection and this rule only selects among them.
+    """
+    input:
+        features=FEATURES / "features.npz",
+        hits=ANNOTATE / "amr_hits.tsv",
+        stratum_list=FETCH / "conflicted_pass.txt",
+    output:
+        features=FEATURES / "stratum_features.npz",
+        summary=FEATURES / "stratum_feature_summary.tsv",
+    params:
+        py=PY,
+        cfg=CONFIG_PATH,
+    log:
+        FEATURES / "logs" / "project_stratum.log",
+    shell:
+        "{params.py} 03_features/project_stratum.py --config {params.cfg} > {log} 2>&1"

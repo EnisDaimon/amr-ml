@@ -48,8 +48,10 @@ DEPENDENCY_ORDER = [
     "01_fetch/labels.tsv",
     "01_fetch/phenotypes.tsv",
     "01_fetch/conflicted.tsv",
+    "01_fetch/conflicted_sample.txt",
     "01_fetch/downloaded.txt",
     "01_fetch/genomes_pass.txt",
+    "01_fetch/conflicted_pass.txt",
     "01_fetch/qc.tsv",
     "01_fetch/qc_failures.tsv",
 ]
@@ -146,6 +148,21 @@ def main(argv: list[str] | None = None) -> int:
         if name == "qc.tsv":
             frame = frame[frame["genome_id"].isin(keep | set(inherited))]
         frame.to_csv(target_work / "01_fetch" / name, sep="\t", index=False)
+
+    # A reused collection carries no prediction stratum. What it inherits is the
+    # *source* run's QC-passed genomes, which were that run's labelled set; the
+    # genomes that contradict themselves on this drug were never downloaded.
+    # Both files are written empty rather than left out, because stage 01
+    # declares them and a missing declared output re-runs the fetch this script
+    # exists to skip.
+    for name in ("conflicted_sample.txt", "conflicted_pass.txt"):
+        (target_work / "01_fetch" / name).write_text("", encoding="utf-8")
+    if bool(target.get("data.conflicted_stratum", False)):
+        LOGGER.warning(
+            "%s asks for a prediction stratum, but a reused collection has no "
+            "assemblies for one; run the pipeline from stage 01 to get it",
+            args.target_config,
+        )
 
     ordered = [genome for genome in inherited if genome in keep]
     (target_work / "01_fetch" / "genomes_pass.txt").write_text("\n".join(ordered) + "\n")

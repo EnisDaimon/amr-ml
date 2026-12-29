@@ -195,16 +195,25 @@ def test_a_genome_read_only_intermediate_is_in_neither_table() -> None:
 def test_stage_01_writes_the_table_even_when_there_is_nothing_in_it(tmp_path) -> None:
     """An absent file would mean "this version did not look"; an empty one does not.
 
-    Runs the real stage-01 script on the simulated profile, which produces no
-    conflicts at all — the case where the distinction matters.
+    Runs the real stage-01 script on a simulated collection with no
+    contradictory records at all — the case where the distinction matters. The
+    shipped test profile deliberately produces some, to exercise the prediction
+    stratum, so this overrides that one key and nothing else.
     """
     out = tmp_path / "01_fetch"
+    config = tmp_path / "config.clean.yaml"
+    config.write_text(
+        f"extends: {REPO_ROOT / 'config.test.yaml'}\n"
+        f"project:\n  workdir: {tmp_path / 'work'}\n"
+        "data:\n  simulate:\n    conflicted_fraction: 0.0\n",
+        encoding="utf-8",
+    )
     result = subprocess.run(
         [
             sys.executable,
             str(REPO_ROOT / "01_fetch" / "fetch_metadata.py"),
             "--config",
-            str(REPO_ROOT / "config.test.yaml"),
+            str(config),
             "--outdir",
             str(out),
         ],
@@ -220,12 +229,18 @@ def test_stage_01_writes_the_table_even_when_there_is_nothing_in_it(tmp_path) ->
     assert list(written.columns) == CONFLICT_COLUMNS
 
 
-def _fetch_metadata_outputs() -> list[str]:
-    """File names the `fetch_metadata` rule declares, read from the rule itself."""
+def _declared_outputs(rule_header: str) -> list[str]:
+    """File names a stage-01 rule declares, read from the rule itself."""
     text = (REPO_ROOT / "workflow" / "rules" / "fetch.smk").read_text()
-    rule = text.split("rule fetch_metadata:", 1)[1].split("\nrule ", 1)[0]
-    block = rule.split("output:", 1)[1].split("params:", 1)[0]
+    body = text.split(rule_header, 1)[1]
+    for terminator in ("\nrule ", "\ncheckpoint "):
+        body = body.split(terminator, 1)[0]
+    block = body.split("output:", 1)[1].split("params:", 1)[0]
     return [part.split('"')[1] for part in block.split("FETCH / ")[1:]]
+
+
+def _fetch_metadata_outputs() -> list[str]:
+    return _declared_outputs("rule fetch_metadata:")
 
 
 def test_the_rule_declares_the_table_it_now_produces() -> None:
@@ -245,5 +260,6 @@ def test_the_reuse_script_prepopulates_every_declared_stage_01_output() -> None:
     source = (REPO_ROOT / "scripts" / "reuse_collection.py").read_text()
     order = source.split("DEPENDENCY_ORDER = [", 1)[1].split("]", 1)[0]
     listed = {name.split("/")[-1] for name in re.findall(r'"([^"]+)"', order)}
-    for name in _fetch_metadata_outputs():
+    declared = _fetch_metadata_outputs() + _declared_outputs("checkpoint qc:")
+    for name in declared:
         assert name in listed, f"{name} is a declared stage 01 output that the reuse script skips"

@@ -67,6 +67,20 @@ def main(argv: list[str] | None = None) -> int:
     hits = pd.read_csv(
         annotate_dir / "amr_hits.tsv", sep="\t", dtype={"genome_id": str}
     )
+    # Restricted to the passing labelled genomes before anything is pivoted.
+    # `hits_to_matrix` takes its *columns* from every row it is handed while
+    # taking its rows from `genome_ids`, so hits belonging to the prediction
+    # stratum would add columns that are zero for every genome in this matrix —
+    # features invented by genomes that are not allowed to choose features.
+    if not hits.empty:
+        before = hits["genome_id"].nunique()
+        hits = hits[hits["genome_id"].isin(genome_ids)]
+        if hits["genome_id"].nunique() != before:
+            LOGGER.info(
+                "amr_hits.tsv covers %d genomes; %d of them are in this matrix",
+                before,
+                hits["genome_id"].nunique(),
+            )
     amr = hits_to_matrix(hits, genome_ids, kind="amr_gene")
     amr.save(outdir / "amr_matrix.npz")
     LOGGER.info("amr_gene matrix: %s", amr.shape)

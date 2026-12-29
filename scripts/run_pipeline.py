@@ -34,6 +34,12 @@ STAGES: list[tuple[str, list[str]]] = [
     ("03_features: matrices", ["03_features/build_matrices.py"]),
     ("03_features: population structure", ["03_features/cluster_population.py"]),
     ("04_model: nested cross-validation", ["04_model/train.py"]),
+    # The prediction stratum, when the profile asks for one. Inserted here
+    # rather than after the report so that the measured numbers exist before
+    # anything predicts; the two steps are skipped below when the stratum is
+    # off, which is the one place this runner needs to know about the switch.
+    ("03_features: stratum matrix", ["03_features/project_stratum.py"]),
+    ("04_model: stratum predictions", ["04_model/predict_stratum.py"]),
     ("05_interpret: attribution", ["05_interpret/explain.py"]),
     ("06_report: figures and report", ["06_report/build_report.py"]),
 ]
@@ -58,12 +64,30 @@ def main(argv: list[str] | None = None) -> int:
     fetch_dir = config.stage_dir("01_fetch")
     annotate_dir = config.stage_dir("02_annotate")
 
+    stratum = bool(config.get("data.conflicted_stratum", False))
+
     for label, script_args in STAGES:
+        if not stratum and script_args[0] in (
+            "03_features/project_stratum.py",
+            "04_model/predict_stratum.py",
+        ):
+            continue
         LOGGER.info("=== %s ===", label)
         run(script_args, args.config)
 
         if script_args == ["02_annotate/annotate_genomes.py"]:
             genome_ids = (fetch_dir / "genomes_pass.txt").read_text(encoding="utf-8").split()
+            # The stratum is annotated by the same script, in the same pass:
+            # the hit tables are what its features are built from, and a second
+            # route to them would be a second chance for the two sets to differ.
+            stratum_list = fetch_dir / "conflicted_pass.txt"
+            if stratum and stratum_list.exists():
+                seen = set(genome_ids)
+                genome_ids += [
+                    gid
+                    for gid in stratum_list.read_text(encoding="utf-8").split()
+                    if gid not in seen
+                ]
             LOGGER.info("=== 02_annotate: AMR determinants (%d genomes) ===", len(genome_ids))
             for genome_id in genome_ids:
                 run(
@@ -73,6 +97,8 @@ def main(argv: list[str] | None = None) -> int:
                         genome_id,
                         "--out",
                         str(annotate_dir / "hits" / f"{genome_id}.tsv"),
+                        "--lineage-out",
+                        str(annotate_dir / "lineage" / f"{genome_id}.tsv"),
                     ],
                     args.config,
                 )

@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Inputs** | `config.yaml` (`data.*`, `qc.*`) |
-| **Outputs** | `genomes.tsv`, `phenotypes.tsv`, `labels.tsv`, `conflicted.tsv`, `genomes/*.fna`, `qc.tsv`, `qc_failures.tsv`, `genomes_pass.txt` |
+| **Outputs** | `genomes.tsv`, `phenotypes.tsv`, `labels.tsv`, `conflicted.tsv`, `conflicted_sample.txt`, `genomes/*.fna`, `qc.tsv`, `qc_failures.tsv`, `genomes_pass.txt`, `conflicted_pass.txt` |
 | **External tools** | none required (CheckM/QUAST columns are used when the metadata carries them) |
 
 ## Scripts
@@ -58,6 +58,25 @@ stage fails loudly if they ever intersect.
 It is written on every run, empty header and all. An absent file would be
 ambiguous between "no genome conflicted" and "this version never looked", and a
 later stage asking for the stratum would read the second as the first.
+
+**Two pass lists, one set of thresholds.** With `data.conflicted_stratum` on, a
+seeded sample of the unlabellable genomes is downloaded into the same
+`genomes/` directory as everything else and held to the same QC. It has to
+share the directory: stage 02 resolves an assembly as `genomes/<id>.fna`, and a
+second path to the thing that must be *identical* between the two sets is a
+second chance for them to differ. It has to share the thresholds for the same
+reason — a stratum admitted on a weaker bar would differ from the labelled set
+in its assembly quality, and any difference the run reported between the two
+would be unreadable.
+
+What separates them is `genomes_pass.txt` against `conflicted_pass.txt`. The
+first is what every label-aware step reads. Letting the stratum into it would
+let genomes with no label help choose which feature columns exist, because
+stage 03's frequency filter, its collapsing and its feature cap all read the
+whole matrix — and the training matrix would stop being the one a
+labelled-only run produces. The stage also fetches BV-BRC metadata for the
+stratum in the same query, since `run_qc.py` reads its CheckM columns from
+there and a genome with no row passes the contamination filter by default.
 
 **A multi-word drug name is queried as a wildcard**, because
 `eq(antibiotic,<name with a space>)` matches nothing however it is encoded —

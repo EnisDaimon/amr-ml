@@ -498,6 +498,100 @@ def _narrow(frame: pd.DataFrame, columns: list[str]) -> pd.DataFrame:
     return frame[present] if present else frame
 
 
+def _stratum_section(
+    stratum: pd.DataFrame | None, summary: dict | None
+) -> list[str]:
+    """The report's one section of predictions rather than measurements.
+
+    Written to be unmissable about which it is. Everything above it in the
+    report is an out-of-fold score against a known answer; every number here is
+    a model's opinion about a genome whose answer does not exist. A reader who
+    skims this section and quotes a figure from it should still be quoting a
+    figure that says so.
+    """
+    if stratum is None or summary is None or stratum.empty:
+        return []
+
+    total = max(int(summary.get("genomes", len(stratum))), 1)
+    low, high = summary.get("uncertain_band", [0.1, 0.9])
+    uncertain = int(summary.get("uncertain", 0))
+    # None where the run's clusters come from Mash: placing a new genome in a
+    # distance-cut cluster means sketching it against the labelled set, which
+    # the prediction stage deliberately does not do. Saying nothing beats
+    # printing a zero that reads as a finding.
+    raw_in_training = summary.get("in_a_training_cluster")
+    in_training = int(raw_in_training) if raw_in_training is not None else None
+
+    shape = (
+        "The probabilities sit mostly in the undecided band, which is what "
+        "genuinely borderline isolates look like."
+        if uncertain > total / 2
+        else "The model splits most of them confidently, which points at the "
+        "laboratory disagreement being curation noise rather than biology."
+    )
+
+    lines = [
+        "## Prediction stratum — genomes with no label",
+        "",
+        "**Everything in this section is a prediction, not a measurement.** "
+        "These genomes were measured more than once for this drug and the "
+        "measurements contradicted each other, so they carry no label: there "
+        "is nothing here to score the model against, and no cross-validation "
+        "scheme can change that. They were excluded from training, from the "
+        "feature selection that chose the matrix's columns, and from every "
+        "number reported above.",
+        "",
+        _table(pd.DataFrame([{k: v for k, v in summary.items() if k != "best_params"}]), transpose=True),
+        "",
+        f"{shape} A probability inside [{low}, {high}] is counted as undecided; "
+        "the band was fixed before any stratum probability was looked at.",
+        "",
+        f"`known_gene_call` is the curated determinant rule applied to the same "
+        f"genome, and the model agrees with it for "
+        f"**{summary.get('agreement_with_determinant', 0):.1%}** of them. Where "
+        "the two disagree, one of them is wrong about a genome whose truth is "
+        "unavailable — which is the honest summary of this whole table.",
+        "",
+    ]
+
+    if in_training is None:
+        lines += [
+            "This run groups folds by Mash distance, so no claim is made about "
+            "whether these genomes sit in a lineage the model trained on: "
+            "placing them would mean sketching them against the labelled "
+            "collection, which this stage does not do. The `lineage` cluster "
+            "source fills `cluster_in_training` in per genome.",
+            "",
+        ]
+    elif in_training:
+        lines += [
+            f"**{in_training} of {total} sit in a lineage cluster the model "
+            "trained on.** Their probabilities carry the optimism this project "
+            "exists to measure: the model has seen their relatives. The "
+            "`cluster_in_training` column marks them per genome, and a reader "
+            "comparing the two halves of this table is comparing a familiar "
+            "lineage against an unfamiliar one, not two random samples.",
+            "",
+        ]
+
+    lines += [
+        "The most and least confident genomes:",
+        "",
+        # Columns the run could not fill are dropped rather than printed as a
+        # column of `nan`, which reads as a failure rather than as "this run
+        # does not place genomes in clusters".
+        _table(
+            pd.concat([stratum.head(10), stratum.tail(10)])
+            .drop_duplicates("genome_id")
+            .dropna(axis=1, how="all")
+        ),
+        "",
+        "Every row is in `stratum_predictions.tsv`.",
+        "",
+    ]
+    return lines
+
+
 def write_report(
     outdir: str | Path,
     config: dict,
@@ -511,6 +605,8 @@ def write_report(
     concordance: dict,
     qc_summary: pd.DataFrame | None = None,
     figures: dict[str, str] | None = None,
+    stratum: pd.DataFrame | None = None,
+    stratum_summary: dict | None = None,
 ) -> Path:
     """Write ``report.md`` plus the machine-readable ``metrics.json``."""
     outdir = Path(outdir)
@@ -639,6 +735,7 @@ def write_report(
         "",
         *unexplained_lines,
         "",
+        *_stratum_section(stratum, stratum_summary),
         "## Reproducing this run",
         "",
         "```bash",
@@ -661,6 +758,7 @@ def write_report(
                 "summary": summary.to_dict(orient="records"),
                 "optimism": gap.to_dict(orient="records"),
                 "concordance": concordance,
+                "stratum": stratum_summary,
                 "environment": environment,
                 "config": config,
             },
