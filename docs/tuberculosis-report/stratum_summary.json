@@ -1,0 +1,24 @@
+{
+ "genomes": 412,
+ "model": "gradient_boosting",
+ "scheme": "phylogeny_aware",
+ "inner_scheme": "phylogeny_aware",
+ "best_params": {
+  "clf__learning_rate": 0.1,
+  "clf__max_iter": 200,
+  "clf__max_leaf_nodes": 15,
+  "clf__min_samples_leaf": 20
+ },
+ "trained_on": 673,
+ "probability_median": 0.0066,
+ "confident_susceptible": 304,
+ "uncertain": 29,
+ "confident_resistant": 79,
+ "uncertain_band": [
+  0.1,
+  0.9
+ ],
+ "determinant_carriage": 0.25,
+ "agreement_with_determinant": 0.9587,
+ "in_a_training_cluster": 410
+}

@@ -1,0 +1,57 @@
+# Fifth species, committed as evidence
+
+This directory is a verbatim copy of `results/20261230T190935Z_rifampin/`, the
+report produced by the 673-genome *Mycobacterium tuberculosis* run described in
+[`../tuberculosis.md`](../tuberculosis.md). `results/` is gitignored, so it is
+copied here rather than linked.
+
+Reproducing it needs the BV-BRC download, TB-Profiler 7.0.1 from bioconda with
+its `who_v3` database, and 21h 40m on eight cores:
+
+    snakemake --config config_path=config.tuberculosis.yaml --cores 8
+
+Nothing in these tables was edited by hand.
+
+Three things about this copy are worth knowing.
+
+**The timestamp is the second one, and only the report was re-rendered.** The
+first pass printed genome ids through a float format: `_table` gave every
+non-float column a `.4f` format and tabulate parses anything that looks numeric
+before applying it, so `1773.41410` and `1773.4141` both rendered as
+`1773.4141`. The stratum table printed the same id twice with different
+probabilities, which is how it was noticed. `src/amrml/report.py` was fixed,
+two tests were added, and the `report` rule alone was re-run — no model was
+refitted and no number changed. The superseded report directory is not in this
+repository.
+
+**TB-Profiler replaces AMRFinderPlus on this species.** `amrfinder -l` lists 32
+organisms on database 2026-10-29.1 and no *Mycobacterium* is among them, so it
+has no organism-specific point-mutation set for TB. `annotate.amr.tool` is
+`tbprofiler` and `amrfinder` is off. `tbprofiler_other_variants` is pinned
+false, which is load-bearing: with `dr_variants` alone `rpoB` is carried by 31%
+of the pre-run sample, and with uncurated variants included the same token
+matches 71%.
+
+**The `known_genes` baseline is the strongest in the project and the model does
+not beat it.** The rule "resistant if a curated `rpoB` variant is present"
+reaches balanced accuracy 0.9807 on these 673 genomes (TP 344, FP 6, FN 7,
+TN 316), against the gradient boosting model's grouped 0.9795. Carriage was
+measured before the rule was quoted, as in run four, and the determinants come
+from the WHO v3 catalogue rather than from a hand-written list — which is what
+this run was for.
+
+One figure in `metrics.json` reads as a failure and is not one.
+`known_mechanism_fraction` is 0.06, because it counts curated gene tokens among
+a fixed top 50 and 32 of those 50 rows have importance exactly 0.0. `rpoB`
+holds ranks 1 and 2 of `top_features.tsv` and 89.6% of the nonzero importance
+mass. `../tuberculosis.md` scores the pre-registered prediction against the raw
+figure rather than redefining the metric.
+
+`recovered_genes` is empty in `concordance.json` for an unrelated reason: it is
+built from the `maps_to` column, which reference-sequence alignment fills, and
+this run configures no reference FASTA.
+
+The post-hoc analyses — the lineage-only baseline and the co-resistance
+ablation — are in [`../tuberculosis-figures/`](../tuberculosis-figures/) with
+the other measurements, so that this directory stays a verbatim copy of what
+`06_report` wrote.

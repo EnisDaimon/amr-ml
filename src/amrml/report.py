@@ -467,7 +467,23 @@ def _table(frame: pd.DataFrame, max_rows: int = 40, transpose: bool = False) -> 
     # tabulate applies a scalar floatfmt to integer columns too, so a cluster
     # id renders as `71.0000`. Give it one format per column instead.
     floatfmt = ["g" if dtype.kind in "iub" else ".4f" for dtype in shown.dtypes]
-    body = shown.to_markdown(index=False, floatfmt=floatfmt)
+    # A string column is left to tabulate verbatim. It numparses anything that
+    # looks like a number and then applies that column's float format, which
+    # turned the genome ids `1773.41410` and `1773.4141` into one printed
+    # `1773.4141` — two genomes, one unresolvable accession. A BV-BRC id is a
+    # name that happens to contain a dot, not a quantity.
+    text_columns = [
+        position for position, dtype in enumerate(shown.dtypes) if dtype.kind == "O"
+    ]
+    # And a blank cell in such a column prints as `nan`, which in a column of
+    # laboratory methods reads as a method that failed rather than one that was
+    # never recorded. `dropna(axis=1)` upstream only removes a column that is
+    # empty the whole way down.
+    for column in shown.columns[text_columns]:
+        shown[column] = shown[column].fillna("")
+    body = shown.to_markdown(
+        index=False, floatfmt=floatfmt, disable_numparse=text_columns
+    )
     if len(frame) > max_rows:
         body += f"\n\n_{len(frame) - max_rows} further row(s) omitted._"
     return body + "\n"

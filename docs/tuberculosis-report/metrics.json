@@ -1,0 +1,336 @@
+{
+ "antibiotic": "rifampin",
+ "dataset": {
+  "genomes": 673,
+  "features": 320,
+  "resistant": 351,
+  "susceptible": 322,
+  "resistance_rate": 0.5215,
+  "clusters": 17,
+  "largest_cluster": 208,
+  "singleton_clusters": 1,
+  "feature_density": 0.01987
+ },
+ "summary": [
+  {
+   "model": "gradient_boosting",
+   "scheme": "phylogeny_aware",
+   "auroc_mean": 0.9917,
+   "auroc_std": 0.0123,
+   "auprc_mean": 0.9895,
+   "auprc_std": 0.0144,
+   "accuracy_mean": 0.9805,
+   "accuracy_std": 0.013,
+   "balanced_accuracy_mean": 0.9795,
+   "balanced_accuracy_std": 0.0139,
+   "f1_mean": 0.9764,
+   "f1_std": 0.018,
+   "mcc_mean": 0.9577,
+   "mcc_std": 0.0268,
+   "sensitivity_mean": 0.9776,
+   "sensitivity_std": 0.0196,
+   "specificity_mean": 0.9814,
+   "specificity_std": 0.0111,
+   "very_major_error_mean": 0.0224,
+   "very_major_error_std": 0.0196,
+   "major_error_mean": 0.0186,
+   "major_error_std": 0.0111,
+   "folds": 5,
+   "inner_scheme": "phylogeny_aware",
+   "runtime_seconds": 172.19
+  },
+  {
+   "model": "logistic_regression",
+   "scheme": "phylogeny_aware",
+   "auroc_mean": 0.9898,
+   "auroc_std": 0.0127,
+   "auprc_mean": 0.985,
+   "auprc_std": 0.018,
+   "accuracy_mean": 0.9812,
+   "accuracy_std": 0.0121,
+   "balanced_accuracy_mean": 0.9798,
+   "balanced_accuracy_std": 0.013,
+   "f1_mean": 0.9767,
+   "f1_std": 0.0173,
+   "mcc_mean": 0.9602,
+   "mcc_std": 0.0254,
+   "sensitivity_mean": 0.9783,
+   "sensitivity_std": 0.0266,
+   "specificity_mean": 0.9814,
+   "specificity_std": 0.0111,
+   "very_major_error_mean": 0.0217,
+   "very_major_error_std": 0.0266,
+   "major_error_mean": 0.0186,
+   "major_error_std": 0.0111,
+   "folds": 5,
+   "inner_scheme": "phylogeny_aware",
+   "runtime_seconds": 0.5
+  },
+  {
+   "model": "gradient_boosting",
+   "scheme": "random",
+   "auroc_mean": 0.9963,
+   "auroc_std": 0.0031,
+   "auprc_mean": 0.9963,
+   "auprc_std": 0.003,
+   "accuracy_mean": 0.9792,
+   "accuracy_std": 0.0056,
+   "balanced_accuracy_mean": 0.9792,
+   "balanced_accuracy_std": 0.0055,
+   "f1_mean": 0.98,
+   "f1_std": 0.0055,
+   "mcc_mean": 0.9586,
+   "mcc_std": 0.0111,
+   "sensitivity_mean": 0.98,
+   "sensitivity_std": 0.0146,
+   "specificity_mean": 0.9783,
+   "specificity_std": 0.0122,
+   "very_major_error_mean": 0.02,
+   "very_major_error_std": 0.0146,
+   "major_error_mean": 0.0217,
+   "major_error_std": 0.0122,
+   "folds": 5,
+   "inner_scheme": "random",
+   "runtime_seconds": 177.23
+  },
+  {
+   "model": "logistic_regression",
+   "scheme": "random",
+   "auroc_mean": 0.9954,
+   "auroc_std": 0.0035,
+   "auprc_mean": 0.9953,
+   "auprc_std": 0.003,
+   "accuracy_mean": 0.9836,
+   "accuracy_std": 0.0087,
+   "balanced_accuracy_mean": 0.9836,
+   "balanced_accuracy_std": 0.0086,
+   "f1_mean": 0.9843,
+   "f1_std": 0.0084,
+   "mcc_mean": 0.9675,
+   "mcc_std": 0.0172,
+   "sensitivity_mean": 0.9857,
+   "sensitivity_std": 0.0156,
+   "specificity_mean": 0.9814,
+   "specificity_std": 0.015,
+   "very_major_error_mean": 0.0143,
+   "very_major_error_std": 0.0156,
+   "major_error_mean": 0.0186,
+   "major_error_std": 0.015,
+   "folds": 5,
+   "inner_scheme": "random",
+   "runtime_seconds": 0.68
+  }
+ ],
+ "optimism": [
+  {
+   "model": "logistic_regression",
+   "random": 0.9954,
+   "phylogeny_aware": 0.9898,
+   "optimism": 0.0056
+  },
+  {
+   "model": "gradient_boosting",
+   "random": 0.9963,
+   "phylogeny_aware": 0.9917,
+   "optimism": 0.0046
+  }
+ ],
+ "concordance": {
+  "top_n": 50,
+  "known_mechanism_features": 3,
+  "known_mechanism_fraction": 0.06,
+  "recovered_genes": [],
+  "unexplained_top_features": [
+   "amr_gene:embB_M306I",
+   "mut_burden:embB>=1",
+   "mut_burden:katG>=1",
+   "mut_burden:coresistance>=1",
+   "amr_gene:inhA_c.-777C>T",
+   "mut_burden:coresistance>=4",
+   "mut_burden:qrdr>=1",
+   "amr_gene:rpsL_K43R",
+   "amr_gene:embB_Q497R",
+   "amr_gene:embB_M306V"
+  ],
+  "model": "gradient_boosting",
+  "params": {
+   "clf__learning_rate": 0.05,
+   "clf__max_iter": 200,
+   "clf__max_leaf_nodes": 15,
+   "clf__min_samples_leaf": 20
+  }
+ },
+ "stratum": {
+  "genomes": 412,
+  "model": "gradient_boosting",
+  "scheme": "phylogeny_aware",
+  "inner_scheme": "phylogeny_aware",
+  "best_params": {
+   "clf__learning_rate": 0.1,
+   "clf__max_iter": 200,
+   "clf__max_leaf_nodes": 15,
+   "clf__min_samples_leaf": 20
+  },
+  "trained_on": 673,
+  "probability_median": 0.0066,
+  "confident_susceptible": 304,
+  "uncertain": 29,
+  "confident_resistant": 79,
+  "uncertain_band": [
+   0.1,
+   0.9
+  ],
+  "determinant_carriage": 0.25,
+  "agreement_with_determinant": 0.9587,
+  "in_a_training_cluster": 410
+ },
+ "environment": {
+  "generated_utc": "2026-12-30T19:09:35+00:00",
+  "git_revision": "7430d12",
+  "python": "3.12.16",
+  "platform": "macOS-27.3-arm64-arm-64bit",
+  "runner": "snakemake 8.30.0",
+  "version_numpy": "2.5.5",
+  "version_pandas": "3.1.2",
+  "version_sklearn": "1.10.0",
+  "version_scipy": "1.18.1",
+  "version_matplotlib": "3.11.2",
+  "version_snakemake": "8.30.0"
+ },
+ "config": {
+  "project": {
+   "name": "amr-ml",
+   "seed": 42,
+   "workdir": "work/tuberculosis"
+  },
+  "data": {
+   "source": "bvbrc",
+   "species": "Mycobacterium tuberculosis",
+   "taxon_id": 1773,
+   "antibiotic": "rifampin",
+   "drug_synonyms": {},
+   "max_genomes": 500,
+   "min_per_class": 50,
+   "conflicted_stratum": true,
+   "conflicted_max": 500,
+   "phenotype_limit": 400000
+  },
+  "qc": {
+   "max_contigs": 500,
+   "min_n50": 20000,
+   "min_genome_length": 3800000,
+   "max_genome_length": 4800000,
+   "min_completeness": 95.0,
+   "max_contamination": 5.0
+  },
+  "annotate": {
+   "tool": "bakta",
+   "genus": "Mycobacterium",
+   "threads": 2,
+   "amr": {
+    "tool": "tbprofiler",
+    "amrfinder": false,
+    "rgi": false,
+    "organism": "Klebsiella_pneumoniae",
+    "tbprofiler_other_variants": false
+   }
+  },
+  "features": {
+   "types": [
+    "amr_gene",
+    "mutation_burden"
+   ],
+   "mutation_burden": {
+    "max_count": 4,
+    "groups": {
+     "qrdr": [
+      "gyrA",
+      "gyrB"
+     ],
+     "coresistance": [
+      "katG",
+      "inhA",
+      "embB",
+      "pncA",
+      "rpsL",
+      "rrs"
+     ]
+    }
+   },
+   "pangenome": {
+    "tool": "panaroo",
+    "min_frequency": 0.01,
+    "core_threshold": 0.99
+   },
+   "kmer": {
+    "k": 31,
+    "tool": "unitig-counter",
+    "min_frequency": 0.05,
+    "max_frequency": 0.95,
+    "max_features": 200000
+   }
+  },
+  "population": {
+   "sketch_k": 21,
+   "sketch_size": 2000,
+   "linkage": "average",
+   "cluster_threshold": 0.005,
+   "cluster_source": "lineage",
+   "lineage_depth": 2,
+   "lineage_max_unassigned": 0.02,
+   "sketch_workers": 2
+  },
+  "model": {
+   "targets": [
+    "logistic_regression",
+    "gradient_boosting"
+   ],
+   "class_weight": "balanced",
+   "select_k": 5000,
+   "grid_scale": "default",
+   "cv": {
+    "outer_folds": 5,
+    "inner_folds": 3,
+    "schemes": [
+     "random",
+     "phylogeny_aware"
+    ]
+   },
+   "stratum": {
+    "model": "gradient_boosting",
+    "scheme": "phylogeny_aware"
+   }
+  },
+  "interpret": {
+   "top_n": 50,
+   "shap_max_samples": 500,
+   "known_genes": [
+    "rpoB"
+   ],
+   "ablation": {
+    "label": "coresistance",
+    "gene_prefixes": [
+     "katG",
+     "inhA",
+     "embB",
+     "pncA",
+     "rpsL",
+     "rrs"
+    ],
+    "burden_groups": [
+     "coresistance",
+     "katG",
+     "inhA",
+     "embB",
+     "pncA",
+     "rpsL",
+     "rrs"
+    ],
+    "model": "logistic_regression"
+   }
+  },
+  "report": {
+   "outdir": "results"
+  }
+ }
+}

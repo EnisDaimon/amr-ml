@@ -1,0 +1,110 @@
+{
+ "logistic_regression|random": [
+  {
+   "clf__alpha": 1.0,
+   "clf__l1_ratio": 1.0
+  },
+  {
+   "clf__alpha": 1.0,
+   "clf__l1_ratio": 1.0
+  },
+  {
+   "clf__alpha": 0.1,
+   "clf__l1_ratio": 1.0
+  },
+  {
+   "clf__alpha": 1.0,
+   "clf__l1_ratio": 1.0
+  },
+  {
+   "clf__alpha": 1.0,
+   "clf__l1_ratio": 1.0
+  }
+ ],
+ "gradient_boosting|random": [
+  {
+   "clf__learning_rate": 0.05,
+   "clf__max_iter": 200,
+   "clf__max_leaf_nodes": 31,
+   "clf__min_samples_leaf": 10
+  },
+  {
+   "clf__learning_rate": 0.05,
+   "clf__max_iter": 200,
+   "clf__max_leaf_nodes": 15,
+   "clf__min_samples_leaf": 20
+  },
+  {
+   "clf__learning_rate": 0.05,
+   "clf__max_iter": 200,
+   "clf__max_leaf_nodes": 15,
+   "clf__min_samples_leaf": 10
+  },
+  {
+   "clf__learning_rate": 0.05,
+   "clf__max_iter": 400,
+   "clf__max_leaf_nodes": 15,
+   "clf__min_samples_leaf": 20
+  },
+  {
+   "clf__learning_rate": 0.1,
+   "clf__max_iter": 200,
+   "clf__max_leaf_nodes": 15,
+   "clf__min_samples_leaf": 20
+  }
+ ],
+ "logistic_regression|phylogeny_aware": [
+  {
+   "clf__alpha": 1.0,
+   "clf__l1_ratio": 1.0
+  },
+  {
+   "clf__alpha": 1.0,
+   "clf__l1_ratio": 1.0
+  },
+  {
+   "clf__alpha": 0.1,
+   "clf__l1_ratio": 0.0
+  },
+  {
+   "clf__alpha": 0.1,
+   "clf__l1_ratio": 0.0
+  },
+  {
+   "clf__alpha": 1.0,
+   "clf__l1_ratio": 1.0
+  }
+ ],
+ "gradient_boosting|phylogeny_aware": [
+  {
+   "clf__learning_rate": 0.05,
+   "clf__max_iter": 200,
+   "clf__max_leaf_nodes": 15,
+   "clf__min_samples_leaf": 10
+  },
+  {
+   "clf__learning_rate": 0.05,
+   "clf__max_iter": 200,
+   "clf__max_leaf_nodes": 15,
+   "clf__min_samples_leaf": 20
+  },
+  {
+   "clf__learning_rate": 0.05,
+   "clf__max_iter": 400,
+   "clf__max_leaf_nodes": 15,
+   "clf__min_samples_leaf": 20
+  },
+  {
+   "clf__learning_rate": 0.05,
+   "clf__max_iter": 200,
+   "clf__max_leaf_nodes": 15,
+   "clf__min_samples_leaf": 20
+  },
+  {
+   "clf__learning_rate": 0.05,
+   "clf__max_iter": 200,
+   "clf__max_leaf_nodes": 15,
+   "clf__min_samples_leaf": 20
+  }
+ ]
+}

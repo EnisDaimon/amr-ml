@@ -1,0 +1,25 @@
+{
+ "top_n": 50,
+ "known_mechanism_features": 3,
+ "known_mechanism_fraction": 0.06,
+ "recovered_genes": [],
+ "unexplained_top_features": [
+  "amr_gene:embB_M306I",
+  "mut_burden:embB>=1",
+  "mut_burden:katG>=1",
+  "mut_burden:coresistance>=1",
+  "amr_gene:inhA_c.-777C>T",
+  "mut_burden:coresistance>=4",
+  "mut_burden:qrdr>=1",
+  "amr_gene:rpsL_K43R",
+  "amr_gene:embB_Q497R",
+  "amr_gene:embB_M306V"
+ ],
+ "model": "gradient_boosting",
+ "params": {
+  "clf__learning_rate": 0.05,
+  "clf__max_iter": 200,
+  "clf__max_leaf_nodes": 15,
+  "clf__min_samples_leaf": 20
+ }
+}

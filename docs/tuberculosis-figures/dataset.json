@@ -1,0 +1,11 @@
+{
+ "genomes": 673,
+ "features": 320,
+ "resistant": 351,
+ "susceptible": 322,
+ "resistance_rate": 0.5215,
+ "clusters": 17,
+ "largest_cluster": 208,
+ "singleton_clusters": 1,
+ "feature_density": 0.01987
+}

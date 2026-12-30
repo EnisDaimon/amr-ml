@@ -34,7 +34,7 @@ This pipeline reports both numbers, side by side, for every model:
 The difference between them is the headline output.
 
 > **Status.** The pipeline is complete and runs end to end on both simulated and
-> real data, and all 356 tests pass. The worked example shown below comes from the
+> real data, and all 358 tests pass. The worked example shown below comes from the
 > **simulated** test profile, which is the only setting where the true causal
 > features are known and the claims can therefore be checked. The real 708-genome
 > runs — ciprofloxacin and levofloxacin — are in [`docs/pilot.md`](docs/pilot.md),
@@ -44,7 +44,11 @@ The difference between them is the headline output.
 > phylogeny-aware CV cannot detect — and a fourth, 715 *S. aureus* genomes
 > against oxacillin, in [`docs/aureus.md`](docs/aureus.md), a positive control
 > where the mechanism is known in advance and the four-gene baseline beats the
-> gradient boosting model. They used curated AMR determinants and their
+> gradient boosting model, and a fifth, 673 *M. tuberculosis* genomes against
+> rifampin, in [`docs/tuberculosis.md`](docs/tuberculosis.md) — the run that
+> showed the pipeline can surface a *point mutation* as the cause, and that a
+> lineage-only model collapses from 0.73 AUROC to exactly 0.50 under grouped
+> folds. They used curated AMR determinants and their
 > per-gene mutation burden only, since Panaroo and `unitig-counter` have no
 > osx-arm64 build. `BENCHMARK.md` records what has and has not been measured.
 
@@ -151,7 +155,7 @@ QC is a Snakemake checkpoint and where the labels are allowed to enter.
 06_report/       figures and the versioned report
 src/amrml/       the library the stage scripts are thin wrappers around
 workflow/        Snakemake rules, profiles, conda environments
-tests/           356 tests, including an end-to-end run
+tests/           358 tests, including an end-to-end run
 config.yaml      every pipeline parameter
 config.test.yaml the test profile, as an `extends:` overlay
 ```
@@ -287,7 +291,7 @@ pytest -m "not slow"
 pytest
 ```
 
-356 tests. The ones that matter most:
+358 tests. The ones that matter most:
 
 - **`test_cv.py`** — grouped folds share no cluster; random folds demonstrably
   do; every genome is tested exactly once; single-class folds are dropped.
@@ -321,10 +325,11 @@ executes the test profile, and uploads the resulting report as an artifact.
 
 ## Limitations
 
-- **Real runs cover four species and three drug classes.** 708
+- **Real runs cover five species and four drug classes.** 708
   *K. pneumoniae* (ciprofloxacin, levofloxacin), 717 *E. coli*
-  (ciprofloxacin), 654 *P. aeruginosa* (meropenem) and 715 *S. aureus*
-  (oxacillin) — curated AMR determinants only, no pan-genome or k-mer features,
+  (ciprofloxacin), 654 *P. aeruginosa* (meropenem), 715 *S. aureus*
+  (oxacillin) and 673 *M. tuberculosis* (rifampin, via TB-Profiler and the WHO
+  v3 catalogue) — curated AMR determinants only, no pan-genome or k-mer features,
   since Panaroo and `unitig-counter` have no osx-arm64 build, and no
   geographically held-out validation set. The worked example in this README is
   still simulated data.
@@ -335,7 +340,12 @@ executes the test profile, and uploads the resulting report as an artifact.
   Nothing in this pipeline detects that automatically — reading the feature
   table is not optional. See [`docs/pseudomonas.md`](docs/pseudomonas.md). The
   co-resistance ablation that measures it is a pipeline stage from the fourth
-  run on, declared per profile under `interpret.ablation`.
+  run on, declared per profile under `interpret.ablation`. The
+  *M. tuberculosis* run makes the point sharply: off-target determinants alone
+  reach grouped AUROC 0.9486, 95.8% of the full model's, using nothing that
+  causes rifampin resistance, and they lose only 0.0102 to grouping because
+  co-resistance tracks treatment history rather than lineage. See
+  [`docs/tuberculosis.md`](docs/tuberculosis.md).
 - **The optimism gap measures transportability, not purity.** The *S. aureus*
   run has the project's largest gap (0.0528) and its soundest model: `mecA` is
   genuinely causal but lineage-bound, so grouped folds penalise it for
