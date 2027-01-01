@@ -15,6 +15,10 @@
   "amr_gene:tet(K)",
   "mut_burden:ileS>=1"
  ],
+ "matched_genes_by_name": [
+  "mecA"
+ ],
+ "reference_mapped": false,
  "scored_features": 242,
  "signal_features": 41,
  "known_mechanism_candidates": 3,

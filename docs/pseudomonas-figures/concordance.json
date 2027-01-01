@@ -15,6 +15,10 @@
   "amr_gene:blaOXA-396",
   "mut_burden:porin_efflux>=4"
  ],
+ "matched_genes_by_name": [
+  "blaVIM"
+ ],
+ "reference_mapped": false,
  "scored_features": 745,
  "signal_features": 89,
  "known_mechanism_candidates": 37,

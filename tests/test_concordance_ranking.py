@@ -14,7 +14,11 @@ from __future__ import annotations
 import pandas as pd
 
 from amrml.interpret import concordance_with_known, rank_known_mechanisms
-from amrml.report import _concordance_caveat
+from amrml.report import (
+    _concordance_caveat,
+    _recovered_determinants_line,
+    _unexplained_preamble,
+)
 
 
 def _frame(rows: list[tuple[str, float]]) -> pd.DataFrame:
@@ -156,3 +160,94 @@ def test_the_caveat_says_plainly_when_no_curated_feature_was_used():
     result = concordance_with_known(frame, ["rpoB"], top_n=50, importance=frame)
 
     assert "undefined" in _concordance_caveat(result)
+
+
+def test_an_unmapped_run_does_not_claim_that_nothing_was_recovered():
+    """The second presentation defect, stated as an assertion.
+
+    Every run in this project configures no reference FASTA, so `maps_to` is
+    empty on every row and `recovered_genes` is empty with it. The old line
+    printed that as ``Recovered determinants: `none` `` immediately under a
+    nonzero count of features matching a known mechanism, which reads as the
+    model having found nothing.
+    """
+    frame = _run_five_shape()
+    result = concordance_with_known(
+        frame, ["rpoB"], top_n=50, importance=frame, reference_mapped=False
+    )
+    line = _recovered_determinants_line(result)
+
+    assert result["recovered_genes"] == []
+    assert result["known_mechanism_features"] > 0
+    assert "not measured" in line
+    assert "the question was not asked" in line
+    assert "`none`" not in line
+
+
+def test_an_unmapped_run_still_reports_what_the_name_test_found():
+    """The weaker claim is worth printing, and worth labelling as weaker."""
+    frame = _run_five_shape()
+    result = concordance_with_known(
+        frame, ["rpoB", "katG"], top_n=50, importance=frame, reference_mapped=False
+    )
+
+    assert result["matched_genes_by_name"] == ["rpoB"]
+    line = _recovered_determinants_line(result)
+    assert "`rpoB`" in line
+    assert "weaker claim" in line
+
+
+def test_a_mapped_run_that_recovered_nothing_says_so_plainly():
+    """Aligned and found nothing is a real result and must not be softened."""
+    frame = _frame([("kmer:ACGT", 0.9), ("kmer:TTTT", 0.1)])
+    mapped = frame.assign(maps_to=["gyrA", ""])
+    result = concordance_with_known(
+        mapped, ["rpoB"], top_n=50, importance=frame, reference_mapped=True
+    )
+    line = _recovered_determinants_line(result)
+
+    assert result["recovered_genes"] == []
+    assert "none." in line
+    assert "aligned against the configured reference" in line
+    assert "not measured" not in line
+
+
+def test_a_run_that_recovered_genes_lists_them():
+    """`recovered_genes` comes from `maps_to`, so the frame must carry it."""
+    frame = _frame([("kmer:ACGT", 0.9), ("kmer:TTTT", 0.1)])
+    mapped = frame.assign(maps_to=["rpoB", ""])
+    result = concordance_with_known(
+        mapped, ["rpoB"], top_n=50, importance=frame, reference_mapped=True
+    )
+
+    assert result["recovered_genes"] == ["rpoB"]
+    assert _recovered_determinants_line(result) == "Recovered determinants: `rpoB`"
+
+
+def test_a_run_predating_the_flag_is_not_read_either_way():
+    """The archived runs have no `reference_mapped` key; say so, do not guess."""
+    result = {"recovered_genes": [], "known_mechanism_features": 3}
+
+    line = _recovered_determinants_line(result)
+    assert "cannot be read either way" in line
+    assert "none." not in line
+
+
+def test_the_unexplained_list_is_not_called_a_mapping_when_nothing_was_mapped():
+    """The same conflation, one paragraph further down.
+
+    Without a reference the "unexplained" list is everything whose name carries
+    no curated symbol. Calling that "maps to nothing known" invites a hunt for
+    novelty that was never ruled out.
+    """
+    unmapped = _unexplained_preamble({"reference_mapped": False})
+    mapped = _unexplained_preamble({"reference_mapped": True})
+
+    assert "name test and not a mapping" in unmapped
+    assert "map to nothing known" not in unmapped
+    assert "map to nothing known" in mapped
+
+
+def test_the_unexplained_preamble_defaults_to_the_weaker_claim():
+    """A run with no flag must not be described as having been mapped."""
+    assert "name test and not a mapping" in _unexplained_preamble({})

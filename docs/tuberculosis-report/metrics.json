@@ -152,6 +152,10 @@
    "amr_gene:embB_Q497R",
    "amr_gene:embB_M306V"
   ],
+  "matched_genes_by_name": [
+   "rpoB"
+  ],
+  "reference_mapped": false,
   "scored_features": 320,
   "signal_features": 18,
   "known_mechanism_candidates": 25,
@@ -199,8 +203,8 @@
   "in_a_training_cluster": 410
  },
  "environment": {
-  "generated_utc": "2027-01-01T10:34:18+00:00",
-  "git_revision": "1add6b8",
+  "generated_utc": "2027-01-01T11:12:38+00:00",
+  "git_revision": "34d1623",
   "python": "3.12.16",
   "platform": "macOS-27.3-arm64-arm-64bit",
   "runner": "06_report/build_report.py (direct re-render)",

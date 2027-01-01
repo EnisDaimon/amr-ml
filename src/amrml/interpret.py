@@ -377,6 +377,7 @@ def concordance_with_known(
     known_genes: list[str],
     top_n: int = 50,
     importance: pd.DataFrame | None = None,
+    reference_mapped: bool | None = None,
 ) -> dict[str, object]:
     """How much of the model's signal corresponds to established mechanisms.
 
@@ -390,6 +391,14 @@ def concordance_with_known(
     fields :func:`rank_known_mechanisms` adds when ``importance`` is given: the
     fraction says how much of an arbitrary window is curated, the rank and the
     share say where the curated mechanism actually sits.
+
+    ``reference_mapped`` records whether features were aligned against a
+    reference at all.  ``recovered_genes`` is built from the ``maps_to`` column,
+    which only alignment fills, so without a reference it is empty for a reason
+    that has nothing to do with the model — and printed beside a nonzero match
+    count it reads as "found nothing" rather than "never asked".  The caller
+    knows which it was; this function cannot tell, so it is passed in and
+    recorded rather than guessed.
     """
     top = mapped.head(top_n)
     is_known = _known_gene_test(known_genes)
@@ -414,6 +423,21 @@ def concordance_with_known(
             }
         ),
         "unexplained_top_features": unexplained["feature"].head(10).astype(str).tolist(),
+        # What the name test found, which is all there is to report when no
+        # reference was aligned against. Not a substitute for `recovered_genes`:
+        # a name match says the curated symbol is in the feature's name, an
+        # alignment says the sequence is in the curated gene.
+        "matched_genes_by_name": sorted(
+            {
+                gene
+                for gene in known_genes
+                if any(
+                    gene.lower() in str(feature).lower()
+                    for feature in recognised["feature"]
+                )
+            }
+        ),
+        "reference_mapped": reference_mapped,
     }
     result.update(rank_known_mechanisms(importance if importance is not None else mapped, known_genes, mapped=mapped))
     result["ranking_basis"] = (

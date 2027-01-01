@@ -15,6 +15,10 @@
   "amr_gene:embB_Q497R",
   "amr_gene:embB_M306V"
  ],
+ "matched_genes_by_name": [
+  "rpoB"
+ ],
+ "reference_mapped": false,
  "scored_features": 320,
  "signal_features": 18,
  "known_mechanism_candidates": 25,

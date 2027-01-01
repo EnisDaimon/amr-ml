@@ -439,6 +439,77 @@ def _tidy(frame: pd.DataFrame) -> pd.DataFrame:
 
 
 
+def _unexplained_preamble(concordance: dict) -> str:
+    """Introduce `unexplained_top_features` without overstating the test.
+
+    "Map to nothing known" is only true where features were mapped.  Without a
+    reference the list is everything whose *name* does not contain a curated
+    symbol, which is a far weaker filter: a k-mer or a gene the curated list
+    simply does not name lands in it, and calling that unexplained invites the
+    reader to hunt for novelty that was never ruled out.
+    """
+    tail = (
+        "These are the rows worth a second look — occasionally a novel "
+        "association, far more often a lineage marker that survived grouping:"
+    )
+    if concordance.get("reference_mapped"):
+        return "High-importance features that map to nothing known are listed below. " + tail
+    return (
+        "The high-importance features whose names carry no curated gene symbol "
+        "are listed below. With no reference FASTA configured nothing was "
+        "aligned, so this is a name test and not a mapping: a feature here is "
+        "one the curated list does not name, which is weaker than one shown to "
+        "match nothing known. " + tail
+    )
+
+
+def _recovered_determinants_line(concordance: dict) -> str:
+    """Report recovered determinants without implying the model found nothing.
+
+    ``recovered_genes`` comes from the ``maps_to`` column, which is filled by
+    aligning features against a reference FASTA.  Configure no reference and
+    the column is empty for every row, so the list is empty too — and the line
+    this replaces printed ``Recovered determinants: `none` `` directly beneath a
+    nonzero count of features matching a known mechanism.  Every run in this
+    project so far configures no reference, so every report has carried that
+    contradiction.
+
+    Three states, said apart: the reference was aligned against and something
+    matched, it was aligned against and nothing did, or it was never there.
+    """
+    recovered = [gene for gene in concordance.get("recovered_genes", []) if gene]
+    if recovered:
+        return f"Recovered determinants: `{', '.join(recovered)}`"
+
+    mapped = concordance.get("reference_mapped")
+    if mapped is None:
+        return (
+            "Recovered determinants: none listed. This run predates the field "
+            "that records whether features were aligned against a reference at "
+            "all, so an empty list here cannot be read either way."
+        )
+    if mapped:
+        return (
+            "Recovered determinants: none. Features were aligned against the "
+            "configured reference and no top feature matched a curated gene."
+        )
+
+    by_name = [gene for gene in concordance.get("matched_genes_by_name", []) if gene]
+    line = (
+        "Recovered determinants: not measured. No reference FASTA is "
+        "configured, so features were never aligned against one and there is "
+        "nothing for this list to be built from — it is empty because the "
+        "question was not asked, not because nothing was found."
+    )
+    if by_name:
+        line += (
+            " The curated genes matched by feature name are "
+            f"`{', '.join(by_name)}`, which is a weaker claim: the symbol is in "
+            "the feature's name, not the sequence in the gene."
+        )
+    return line
+
+
 def _concordance_caveat(concordance: dict) -> str:
     """One sentence reconciling the curated count with the rank and the share.
 
@@ -807,11 +878,9 @@ def write_report(
         "",
         _concordance_caveat(concordance),
         "",
-        f"Recovered determinants: `{', '.join(concordance.get('recovered_genes', [])) or 'none'}`",
+        _recovered_determinants_line(concordance),
         "",
-        "High-importance features that map to nothing known are listed below. "
-        "These are the rows worth a second look — occasionally a novel "
-        "association, far more often a lineage marker that survived grouping:",
+        _unexplained_preamble(concordance),
         "",
         *unexplained_lines,
         "",

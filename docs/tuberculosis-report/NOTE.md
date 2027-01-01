@@ -71,7 +71,14 @@ and the three-run comparison that justifies the new pair, are in
 
 `recovered_genes` is empty in `concordance.json` for an unrelated reason: it is
 built from the `maps_to` column, which reference-sequence alignment fills, and
-this run configures no reference FASTA.
+this run configures no reference FASTA. The report used to print that as
+``Recovered determinants: `none` `` directly beneath a nonzero match count,
+which read as the model having found nothing. It now says the question was not
+asked, names the curated gene the feature-name test did match (`rpoB`) and
+labels that as the weaker claim; the list of unexplained features says the same
+about itself. `concordance.json` carries `reference_mapped: false` so the two
+states can be told apart by a reader and not only by a human who knows the
+config.
 
 The post-hoc analyses — the lineage-only baseline and the co-resistance
 ablation — are in [`../tuberculosis-figures/`](../tuberculosis-figures/) with

@@ -124,7 +124,8 @@ def main(argv: list[str] | None = None) -> int:
         )
     )
 
-    if reference_path is not None and reference_path.exists():
+    reference_mapped = reference_path is not None and reference_path.exists()
+    if reference_mapped:
         mapped = map_features_to_reference(importance, reference_path, top_n=top_n)
     else:
         LOGGER.warning("no reference sequences available; skipping feature mapping")
@@ -138,6 +139,9 @@ def main(argv: list[str] | None = None) -> int:
         # The full frame, not the mapped window: the rank and the importance
         # share are only meaningful against every feature the model scored.
         importance=importance,
+        # So that an empty `recovered_genes` can be told apart from a question
+        # that was never asked.
+        reference_mapped=reference_mapped,
     )
     concordance["model"] = model_name
     concordance["params"] = params
@@ -147,7 +151,8 @@ def main(argv: list[str] | None = None) -> int:
         "%d/%d top features match a known mechanism (%s)",
         concordance["known_mechanism_features"],
         concordance["top_n"],
-        ", ".join(concordance["recovered_genes"]) or "none recovered",
+        ", ".join(concordance["recovered_genes"])
+        or ("none recovered" if reference_mapped else "no reference to map against"),
     )
     LOGGER.info(
         "curated mechanism best rank %s of %d scored features, %s of the importance mass",

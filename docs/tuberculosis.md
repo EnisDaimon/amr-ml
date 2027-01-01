@@ -346,7 +346,7 @@ new numbers separate them completely:
 
 | Run | Curated list | Old count | Best rank | Of | Share of mass |
 |---|---|---|---|---|---|
-| Three — meropenem in *P. aeruginosa* | `oprD`, efflux | 1/50 = 2% | 43 | 745 | 0.2% |
+| Three — meropenem in *P. aeruginosa* | acquired carbapenemases | 1/50 = 2% | 43 | 745 | 0.2% |
 | Four — oxacillin in *S. aureus* | `mecA`–`mecD` | 1/50 = 2% | 1 | 242 | 19.8% |
 | Five — rifampin in *M. tuberculosis* | `rpoB` | 3/50 = 6% | 1 | 320 | 89.6% |
 
@@ -355,9 +355,14 @@ Three runs, old counts of 2%, 2% and 6% — indistinguishable, and all three
 *is* the model. In run four `mecA` leads the ranking but carries a fifth of the
 mass, which is exactly the picture that document describes: a determinant that
 travels with the clonal background it sits in, so the model spends most of its
-signal on lineage markers. In run three the curated mechanism is at rank 43 of
-745 with 0.2% of the mass — the model is not using it at all, and that is the
-only one of the three where the low count and the mechanism agree.
+signal on lineage markers. In run three the curated list is the acquired
+carbapenemases, and the best of them is at rank 43 of 745 carrying 0.2% of the
+mass — the model is barely using them, and that is the only one of the three
+where the low count and the mechanism agree. `docs/pseudomonas.md` already
+explains why: the acquired carbapenemases are real but rare in that collection,
+meropenem resistance there runs mostly through porin loss and efflux, and
+permutation importance ranks a rare determinant low when correlated features
+can cover for it. The new pair puts a number on "barely".
 
 Two notes on where those rows come from. Runs three and four predate the
 measurement, so stage 05 was re-run for each to produce a `concordance.json`

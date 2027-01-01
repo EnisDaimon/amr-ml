@@ -1,6 +1,6 @@
 # AMR prediction report — rifampin
 
-Generated 2027-01-01T10:34:18+00:00 · revision `1add6b8`
+Generated 2027-01-01T11:12:38+00:00 · revision `34d1623`
 
 ## Headline
 
@@ -177,9 +177,9 @@ Where the curated mechanism sits in the ranking, and how much of the model's sig
 
 The highest-ranked curated feature is rank 1 of 320 scored features, and curated features carry 89.6% of the model's positive importance mass. Only 18 features carry any importance at all, so the curated fraction above is taken over a window of 50 rows of which at least 32 are importance 0.0; it measures the size of that window, not the model.
 
-Recovered determinants: `none`
+Recovered determinants: not measured. No reference FASTA is configured, so features were never aligned against one and there is nothing for this list to be built from — it is empty because the question was not asked, not because nothing was found. The curated genes matched by feature name are `rpoB`, which is a weaker claim: the symbol is in the feature's name, not the sequence in the gene.
 
-High-importance features that map to nothing known are listed below. These are the rows worth a second look — occasionally a novel association, far more often a lineage marker that survived grouping:
+The high-importance features whose names carry no curated gene symbol are listed below. With no reference FASTA configured nothing was aligned, so this is a name test and not a mapping: a feature here is one the curated list does not name, which is weaker than one shown to match nothing known. These are the rows worth a second look — occasionally a novel association, far more often a lineage marker that survived grouping:
 
 - `amr_gene:embB_M306I`
 - `mut_burden:embB>=1`
@@ -257,8 +257,8 @@ snakemake --profile workflow/profiles/test   # the run in this report, if test p
 
 | key                | value                                        |
 |:-------------------|:---------------------------------------------|
-| generated_utc      | 2027-01-01T10:34:18+00:00                    |
-| git_revision       | 1add6b8                                      |
+| generated_utc      | 2027-01-01T11:12:38+00:00                    |
+| git_revision       | 34d1623                                      |
 | python             | 3.12.16                                      |
 | platform           | macOS-27.3-arm64-arm-64bit                   |
 | runner             | 06_report/build_report.py (direct re-render) |
