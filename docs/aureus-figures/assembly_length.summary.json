@@ -1,0 +1,18 @@
+{
+    "staphylococcus_aureus": {
+        "passed_max": 3137502,
+        "passed_median": 2795545,
+        "passed_min": 2612544,
+        "passed_p25": 2757115,
+        "passed_p75": 2845799,
+        "passed_qc_genomes": 715,
+        "qc_window": {
+            "max": 3200000,
+            "min": 2500000
+        },
+        "sampled_genomes": 750,
+        "sampled_median": 2795313,
+        "species": "Staphylococcus aureus",
+        "window_occupancy": 0.7499
+    }
+}

@@ -1,0 +1,19 @@
+{
+    "mycobacterium_tuberculosis": {
+        "counts_include_conflicted_stratum": true,
+        "passed_max": 4539435,
+        "passed_median": 4351837,
+        "passed_min": 4140311,
+        "passed_p25": 4323946,
+        "passed_p75": 4375002,
+        "passed_qc_genomes": 1085,
+        "qc_window": {
+            "max": 4800000,
+            "min": 3800000
+        },
+        "sampled_genomes": 1250,
+        "sampled_median": 4355606,
+        "species": "Mycobacterium tuberculosis",
+        "window_occupancy": 0.3991
+    }
+}

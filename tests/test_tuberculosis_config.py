@@ -13,6 +13,7 @@ checked across all of them; the rest are measurements specific to
 
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
 
@@ -43,6 +44,38 @@ def tb():
 # --------------------------------------------------------------------------- #
 # Invariants that hold for every species profile
 # --------------------------------------------------------------------------- #
+
+# Assembly-length measurements, archived per run by `scripts/assembly_lengths.py`.
+# Hard-coded medians used to live in this file; they said "measured" without
+# saying from what, and drifted from the runs by a few kilobases. The numbers now
+# come from the run's own QC table, committed beside its other figures, so the
+# claim and its source move together.
+LENGTH_SUMMARIES = {
+    "config.aureus.yaml": "aureus-figures",
+    "config.pseudomonas.yaml": "pseudomonas-figures",
+    "config.tuberculosis.yaml": "tuberculosis-figures",
+}
+
+
+def _archived_lengths(path: Path) -> dict | None:
+    """The archived length summary for a profile, or None where none was kept.
+
+    Four profiles have none: `config.ecoli.yaml` and the two *K. pneumoniae*
+    pilots predate the measurement and their working directories no longer
+    exist, so their QC windows are unchecked. That is a real gap and it is left
+    visible as a skip rather than filled from a reference genome, which would
+    answer a different question than the one this check asks.
+    """
+    figures = LENGTH_SUMMARIES.get(path.name)
+    if figures is None:
+        return None
+    summary = REPO_ROOT / "docs" / figures / "assembly_length.summary.json"
+    if not summary.exists():
+        return None
+    entries = json.loads(summary.read_text(encoding="utf-8"))
+    assert len(entries) == 1, f"{summary} holds {len(entries)} species, expected one"
+    return next(iter(entries.values()))
+
 
 @pytest.mark.parametrize("path", species_configs(), ids=lambda p: p.name)
 def test_the_ablation_never_removes_the_determinant_it_is_measured_against(path):
@@ -89,18 +122,32 @@ def test_the_qc_window_admits_the_species_it_names(path):
     if low is None or high is None:
         pytest.skip("no explicit window")
     assert low < high, f"{path.name} has an empty QC length window"
-    # Median assembly size for the species each profile names, measured from the
-    # labelled collections rather than taken from a reference genome.
-    medians = {
-        "config.tuberculosis.yaml": 4_355_279,
-        "config.aureus.yaml": 2_790_000,
-    }
-    median = medians.get(path.name)
-    if median is None:
-        pytest.skip("no measured median recorded for this species")
+
+    measured = _archived_lengths(path)
+    if measured is None:
+        pytest.skip(
+            "no archived assembly-length measurement for this species; the run's "
+            "working directory is gone, so one cannot be produced now"
+        )
+
+    median = measured["passed_median"]
     assert low <= median <= high, (
         f"{path.name} would reject its own species: median {median} is outside "
         f"[{low}, {high}]"
+    )
+    # The whole passing distribution, not only its middle. A window can sit over
+    # the median and still clip the species at one end, which is the failure this
+    # check is really for: it would drop the largest or smallest assemblies
+    # silently, and QC reports a count of rejections, never a reason to doubt the
+    # threshold itself.
+    assert low <= measured["passed_min"], (
+        f"{path.name} clips the short tail: {measured['passed_min']} < {low}"
+    )
+    assert measured["passed_max"] <= high, (
+        f"{path.name} clips the long tail: {measured['passed_max']} > {high}"
+    )
+    assert measured["qc_window"] == {"min": low, "max": high}, (
+        f"{path.name}'s window has changed since the measurement was archived"
     )
 
 

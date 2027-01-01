@@ -1,0 +1,18 @@
+{
+    "pseudomonas_aeruginosa": {
+        "passed_max": 7429754,
+        "passed_median": 6734433,
+        "passed_min": 5676781,
+        "passed_p25": 6446899,
+        "passed_p75": 6915234,
+        "passed_qc_genomes": 654,
+        "qc_window": {
+            "max": 7600000,
+            "min": 5500000
+        },
+        "sampled_genomes": 750,
+        "sampled_median": 6742402,
+        "species": "Pseudomonas aeruginosa",
+        "window_occupancy": 0.8347
+    }
+}

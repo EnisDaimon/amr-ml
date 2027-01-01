@@ -772,3 +772,22 @@ def test_the_curated_count_still_fails_its_registered_prediction() -> None:
 
     document = (ROOT / "docs" / "tuberculosis.md").read_text(encoding="utf-8")
     assert "The prediction failed." in document
+
+
+def test_the_documented_assembly_length_window_is_quoted_from_the_measurement() -> None:
+    """The figures the TB document gives for its own QC window.
+
+    The paragraph explaining why the check reads an archived measurement quotes
+    the passing range and the count. If the measurement is regenerated and those
+    move, the explanation stops being about the run it describes.
+    """
+    measured = json.loads(
+        (
+            ROOT / "docs" / "tuberculosis-figures" / "assembly_length.summary.json"
+        ).read_text(encoding="utf-8")
+    )["mycobacterium_tuberculosis"]
+    document = (ROOT / "docs" / "tuberculosis.md").read_text(encoding="utf-8")
+
+    assert f"{measured['passed_qc_genomes']:,} assemblies passed" in document
+    assert f"{measured['passed_min']:,} to {measured['passed_max']:,} bases" in document
+    assert measured["qc_window"] == {"min": 3_800_000, "max": 4_800_000}

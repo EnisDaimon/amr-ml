@@ -431,6 +431,8 @@ mutation it would have contributed no mechanism to the matrix at all.
 ```
 snakemake --config config_path=config.tuberculosis.yaml --cores 8
 python scripts/lineage_confounding.py --config config.tuberculosis.yaml
+python scripts/assembly_lengths.py --config config.tuberculosis.yaml \
+    --out docs/tuberculosis-figures/assembly_length.summary.json
 ```
 
 TB-Profiler lives in its own conda environment, because installing it into
@@ -441,5 +443,19 @@ TB-Profiler lives in its own conda environment, because installing it into
 ```
 PATH="$CONDA/envs/amrml-bio/bin:$CONDA/envs/amrml-tb/bin:$PATH" snakemake ...
 ```
+
+The last of those is not a result of this run; it is what
+`tests/test_tuberculosis_config.py` reads to check that the QC length window
+admits the species the profile names. That check used to compare against
+medians hard-coded in the test file, which said "measured" without saying from
+what and had drifted a few kilobases from the runs. It now reads the run's own
+QC table, archived beside the other figures, and checks the whole passing
+distribution rather than its middle: on this collection 1,085 assemblies passed
+QC spanning 4,140,311 to 4,539,435 bases inside a window of 3.8–4.8 Mb, so the
+window has room at both ends. Three of the six profiles have such a summary;
+`config.ecoli.yaml` and the two *K. pneumoniae* pilots predate it and their
+working directories are gone, so their windows stay unchecked and the test
+skips rather than filling them from a reference genome, which would answer a
+different question.
 
 Artefacts are in `docs/tuberculosis-report/` and `docs/tuberculosis-figures/`.
