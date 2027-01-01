@@ -1,0 +1,61 @@
+{
+    "agreement": {
+        "levofloxacin_vs_moxifloxacin": 0.7697,
+        "ofloxacin_vs_levofloxacin": 0.771,
+        "ofloxacin_vs_moxifloxacin": 0.9946
+    },
+    "genomes_clean_for_all_three": 37840,
+    "levofloxacin_critical_concentration": 1.0,
+    "levofloxacin_discordance": {
+        "concordant_resistant": 1982,
+        "resistant_only_to_levofloxacin": 8464,
+        "susceptible_only_to_levofloxacin": 123
+    },
+    "mic_evidence": {
+        "concordant": {
+            "fraction_at_or_below_critical_concentration": 0.065,
+            "mic_median": 4.0,
+            "mic_p25": 4.0,
+            "mic_p75": 8.0,
+            "resistant_rows": 2210,
+            "rows_with_mic": 123
+        },
+        "discordant": {
+            "fraction_at_or_below_critical_concentration": 0.9923,
+            "mic_median": 0.5,
+            "mic_p25": 0.5,
+            "mic_p75": 0.5,
+            "resistant_rows": 8725,
+            "rows_with_mic": 261
+        }
+    },
+    "per_drug": {
+        "levofloxacin": {
+            "clean_genomes": 43672,
+            "conflicted_genomes": 628,
+            "genomes": 44300,
+            "resistance_rate": 0.3136,
+            "rows": 99520
+        },
+        "moxifloxacin": {
+            "clean_genomes": 43773,
+            "conflicted_genomes": 527,
+            "genomes": 44300,
+            "resistance_rate": 0.1101,
+            "rows": 101169
+        },
+        "ofloxacin": {
+            "clean_genomes": 38754,
+            "conflicted_genomes": 5689,
+            "genomes": 44443,
+            "resistance_rate": 0.0584,
+            "rows": 82312
+        }
+    },
+    "resistance_rate_on_shared_set": {
+        "levofloxacin": 0.2765,
+        "moxifloxacin": 0.055,
+        "ofloxacin": 0.0572
+    },
+    "taxon_id": 1773
+}

@@ -791,3 +791,84 @@ def test_the_documented_assembly_length_window_is_quoted_from_the_measurement() 
     assert f"{measured['passed_qc_genomes']:,} assemblies passed" in document
     assert f"{measured['passed_min']:,} to {measured['passed_max']:,} bases" in document
     assert measured["qc_window"] == {"min": 3_800_000, "max": 4_800_000}
+
+
+def _fluoroquinolones() -> dict:
+    return json.loads(
+        (
+            ROOT / "docs" / "tuberculosis-figures" / "fluoroquinolone_labels.summary.json"
+        ).read_text(encoding="utf-8")
+    )
+
+
+def test_the_fluoroquinolone_agreement_table_is_quoted_from_the_measurement() -> None:
+    """The table whose whole point is that one of the three drugs does not fit."""
+    measured = _fluoroquinolones()["agreement"]
+    for label, key in (
+        ("ofloxacin vs moxifloxacin", "ofloxacin_vs_moxifloxacin"),
+        ("ofloxacin vs levofloxacin", "ofloxacin_vs_levofloxacin"),
+        ("levofloxacin vs moxifloxacin", "levofloxacin_vs_moxifloxacin"),
+    ):
+        cells = _cells("docs/tuberculosis.md", label)
+        assert abs(_number(cells[1]) - measured[key]) <= TOLERANCE, (
+            f"docs/tuberculosis.md: the {label} agreement cell is stale"
+        )
+
+
+def test_the_levofloxacin_discordance_is_quoted_in_the_direction_measured() -> None:
+    """The asymmetry is the argument; a symmetric disagreement would be noise.
+
+    Both counts are asserted because quoting only the larger one would let the
+    claim survive a measurement that no longer supports it.
+    """
+    measured = _fluoroquinolones()
+    discordance = measured["levofloxacin_discordance"]
+    document = (ROOT / "docs" / "tuberculosis.md").read_text(encoding="utf-8")
+
+    assert (
+        f"{discordance['resistant_only_to_levofloxacin']:,} genomes are resistant"
+        in document
+    )
+    assert (
+        f"against {discordance['susceptible_only_to_levofloxacin']} in the reverse"
+        in document
+    )
+    assert discordance["resistant_only_to_levofloxacin"] > 10 * discordance[
+        "susceptible_only_to_levofloxacin"
+    ], "the disagreement is no longer one-directional; the document's argument does not hold"
+
+
+def test_the_mic_evidence_and_its_coverage_are_both_documented() -> None:
+    """A figure drawn from 3% of the rows has to carry that 3% beside it."""
+    measured = _fluoroquinolones()["mic_evidence"]
+    document = (ROOT / "docs" / "tuberculosis.md").read_text(encoding="utf-8")
+
+    for side in ("discordant", "concordant"):
+        entry = measured[side]
+        share = entry["rows_with_mic"] / entry["resistant_rows"]
+        assert f"{entry['rows_with_mic']:,} of the {entry['resistant_rows']:,}" in document or (
+            f"{entry['rows_with_mic']} of the {entry['resistant_rows']:,}" in document
+        ), f"the {side} MIC coverage is not stated in the document"
+        assert f"{share:.1%}" in document, (
+            f"the {side} MIC coverage share {share:.1%} is not stated"
+        )
+
+    assert measured["discordant"]["mic_median"] < measured["concordant"]["mic_median"], (
+        "the discordant rows no longer sit below the concordant ones"
+    )
+    assert (
+        measured["discordant"]["fraction_at_or_below_critical_concentration"] > 0.9
+    ), "the document's claim about the critical concentration no longer holds"
+
+
+def test_the_three_fluoroquinolones_are_still_distinct_molecules_in_the_code() -> None:
+    """The finding must never be acted on by merging two of the labels."""
+    from amrml.drugs import canonical_drug, same_drug
+
+    for a, b in (
+        ("ofloxacin", "levofloxacin"),
+        ("ofloxacin", "moxifloxacin"),
+        ("levofloxacin", "moxifloxacin"),
+    ):
+        assert not same_drug(a, b), f"{a} and {b} have been merged"
+        assert canonical_drug(a) != canonical_drug(b)

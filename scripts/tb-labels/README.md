@@ -18,6 +18,13 @@ species that cost little. For TB rifampin it drops a quarter of the labelled
 collection, so the question is whether the survivors are a fair sample. These
 scripts measure that; they do not fix it.
 
+One of them is a later addition and one step less throwaway.
+`fluoroquinolones.py` writes a summary that is committed to
+`docs/tuberculosis-figures/` and quoted in `docs/tuberculosis.md`, so its
+numbers — unlike every other number these scripts produce — are guarded by
+`tests/test_documented_numbers.py`. The script itself is still uncovered; it is
+the archived output that is pinned.
+
 ## Running them
 
 The data is **not committed** — `.gitignore` keeps `*.tsv` out, and these
@@ -43,6 +50,7 @@ python /path/to/amr-ml/scripts/tb-labels/analyse.py rifampin.tsv rifampin
 | `fetchmeta.py` | The same for the `genome` core: country, year, host, assembly QC. Writes `genome_meta.tsv`. |
 | `analyse.py` | One drug: phenotype vocabulary, conflict rate, conflict rate by measurement depth, and whether the stated typing method predicts the label. `file drug`. |
 | `summary.py` | Every `*.tsv` in the directory, one row per drug. |
+| `fluoroquinolones.py` | The three fluoroquinolones against each other: pairwise label agreement, which direction the disagreement runs, and the MIC distribution of the resistant rows on each side of it, with the share of rows that carry an MIC at all. Unlike its siblings it writes a committed summary and its numbers are guarded by `tests/test_documented_numbers.py`, because `docs/tuberculosis.md` quotes them. `directory --out file`. |
 | `decision.py` | The table the decision was made on: conflict rate among genomes with ≥2 labelled rows, how many conflicts carry identical provenance, exact ties, and the R rate of what gets dropped. |
 | `bias.py` | One drug, conflict structure in detail: the (rows, how many said R) shape, and whether conflicting rows are distinct measurements or the same stated measurement with opposite phenotypes. `drug`. |
 | `meta.py` | Joins the labels to `genome_meta.tsv`: conflict share by country, year, host and assembly quality. `drug`. |

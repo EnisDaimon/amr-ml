@@ -34,7 +34,7 @@ This pipeline reports both numbers, side by side, for every model:
 The difference between them is the headline output.
 
 > **Status.** The pipeline is complete and runs end to end on both simulated and
-> real data, and all 378 tests pass. The worked example shown below comes from the
+> real data, and all 382 tests pass. The worked example shown below comes from the
 > **simulated** test profile, which is the only setting where the true causal
 > features are known and the claims can therefore be checked. The real 708-genome
 > runs — ciprofloxacin and levofloxacin — are in [`docs/pilot.md`](docs/pilot.md),
@@ -155,7 +155,7 @@ QC is a Snakemake checkpoint and where the labels are allowed to enter.
 06_report/       figures and the versioned report
 src/amrml/       the library the stage scripts are thin wrappers around
 workflow/        Snakemake rules, profiles, conda environments
-tests/           378 tests, including an end-to-end run
+tests/           382 tests, including an end-to-end run
 config.yaml      every pipeline parameter
 config.test.yaml the test profile, as an `extends:` overlay
 ```
@@ -291,7 +291,7 @@ pytest -m "not slow"
 pytest
 ```
 
-378 tests. The ones that matter most:
+382 tests. The ones that matter most:
 
 - **`test_cv.py`** — grouped folds share no cluster; random folds demonstrably
   do; every genome is tested exactly once; single-class folds are dropped.
@@ -345,6 +345,17 @@ executes the test profile, and uploads the resulting report as an artifact.
   reach grouped AUROC 0.9486, 95.8% of the full model's, using nothing that
   causes rifampin resistance, and they lose only 0.0102 to grouping because
   co-resistance tracks treatment history rather than lineage. See
+  [`docs/tuberculosis.md`](docs/tuberculosis.md).
+- **The labels can be wrong in ways no model will tell you about.** On
+  *M. tuberculosis*, BV-BRC's `levofloxacin` phenotypes disagree with
+  `ofloxacin` and `moxifloxacin` on 8,464 of the 37,840 genomes all three label
+  cleanly, almost all in one direction, while those two agree with each other on
+  99.46%. All three run through the same `gyrA` QRDR substitutions — TB-Profiler
+  reports one determinant set under two of the names — so the discrepancy is in
+  the labels. Among resistant rows carrying an MIC, the discordant ones sit at
+  half the WHO critical concentration. No run was affected; the project's
+  levofloxacin run is on *K. pneumoniae*. Measured before a TB fluoroquinolone
+  run was started, which is the only reason it cost nothing. See
   [`docs/tuberculosis.md`](docs/tuberculosis.md).
 - **A curated-hit count inside a fixed top-N is not a measure of agreement.**
   Three runs scored 2%, 2% and 6% on `known_mechanism_fraction` and are not

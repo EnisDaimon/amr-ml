@@ -415,6 +415,68 @@ all 15,790 variant rows in the pre-run sample. This is the one place run four's
 error was caught a run early rather than a run late, and only because the
 carriage was measured first.
 
+## The fluoroquinolone labels, measured for a run that has not started
+
+An open question from this run was what to do about `ofloxacin`: BV-BRC carries
+82,312 ofloxacin phenotype rows for taxon 1773 and TB-Profiler names no such
+drug, so those labels cannot be annotated by the tool this species needs.
+Measuring it closed the question in the cheapest possible direction and opened
+a worse one.
+
+**The ofloxacin gap is narrow.** TB-Profiler's output on this run's 1,085
+genomes names 19 drugs and ofloxacin is not among them, but the determinants
+are there under other names: of the 159 genomes carrying any fluoroquinolone
+determinant, the variant sets reported under `levofloxacin` and `moxifloxacin`
+were *identical in every one*, without a single exception, and all of them sat
+in `gyrA` (154) or `gyrB` (11). On the label side, ofloxacin and moxifloxacin
+agree on 99.46% of the 37,840 genomes all three drugs label cleanly. An
+ofloxacin run would be a moxifloxacin run to within half a percent, so there is
+nothing to recover here.
+
+**Levofloxacin is the one that does not fit.** The same three-way comparison:
+
+| Pair | Agreement |
+|---|---|
+| ofloxacin vs moxifloxacin | 0.9946 |
+| ofloxacin vs levofloxacin | 0.7710 |
+| levofloxacin vs moxifloxacin | 0.7697 |
+
+On those 37,840 shared genomes the resistance rates are ofloxacin 5.72%,
+moxifloxacin 5.50%, levofloxacin **27.65%** — a five-fold difference between
+drugs whose resistance runs through the same `gyrA` QRDR substitutions, which
+the paragraph above measured as one determinant set reported twice. And the
+disagreement is not symmetric, which is what rules out noise in all three
+labels: **8,464 genomes are resistant to levofloxacin while susceptible to both
+of the others, against 123 in the reverse direction.**
+
+BV-BRC's own measurement column says which label is wrong. Among rows marked
+resistant:
+
+| | MIC median | Quartiles | At or below the 1.0 µg/mL critical concentration |
+|---|---|---|---|
+| Discordant (levo-R, oflox-S, moxi-S) | 0.5 | 0.5–0.5 | 99.23% |
+| Concordant (levo-R, oflox-R) | 4.0 | 4.0–8.0 | 6.50% |
+
+The discordant "resistant" rows sit at half the WHO critical concentration for
+levofloxacin in *M. tuberculosis* — their own measurement calls them
+susceptible. The concordant ones sit two to eight times above it.
+
+**The limit of that evidence, stated plainly.** Only 261 of the 8,725
+discordant resistant rows carry an MIC at all (3.0%), and 123 of the 2,210
+concordant ones (5.6%); `testing_standard` is blank on effectively all of them.
+The MIC comparison is drawn from a small minority of rows and it is consistent
+in that minority, which makes a breakpoint or curation error the best
+explanation — not a demonstrated one. Nothing here was used to relabel a
+genome and nothing should be: `src/amrml/drugs.py` still treats all three as
+distinct molecules, which is the only safe default.
+
+What this is for: no completed run is affected, because the project's
+levofloxacin run is on *K. pneumoniae*, not TB. It is a reason not to start a TB
+fluoroquinolone run on these levofloxacin labels as they stand, and a reason to
+prefer moxifloxacin if one is started. The measurement is
+`docs/tuberculosis-figures/fluoroquinolone_labels.summary.json`, reproduced by
+`scripts/tb-labels/fluoroquinolones.py`.
+
 ## Cost
 
 21 hours 40 minutes wall clock on 8 cores, 1,250 assemblies, 5.4 GB of
