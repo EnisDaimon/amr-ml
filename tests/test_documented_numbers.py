@@ -711,3 +711,64 @@ def test_the_prediction_the_fourth_run_scored_is_still_in_the_config() -> None:
         "the gene-name error is documented in the config; removing the note "
         "removes the only record of why the run was executed twice"
     )
+
+
+def test_the_concordance_redesign_table_quotes_all_three_runs() -> None:
+    """The table that justifies replacing the curated count.
+
+    Its whole point is that the old count cannot separate the three runs while
+    the rank and the share can, so every cell of it is quoted from a committed
+    `concordance.json` rather than retyped. If one of these goes stale the table
+    stops making its own argument.
+    """
+    runs = (
+        ("Three — meropenem in *P. aeruginosa*", "pseudomonas-figures"),
+        ("Four — oxacillin in *S. aureus*", "aureus-figures"),
+        ("Five — rifampin in *M. tuberculosis*", "tuberculosis-figures"),
+    )
+    for label, figures in runs:
+        measured = json.loads(
+            (ROOT / "docs" / figures / "concordance.json").read_text(encoding="utf-8")
+        )
+        cells = _cells("docs/tuberculosis.md", label)
+        count, rank, scored, share = cells[2], cells[3], cells[4], cells[5]
+
+        assert f"{measured['known_mechanism_features']}/{measured['top_n']}" in count, (
+            f"{label}: the old count cell is stale"
+        )
+        assert int(rank) == measured["known_mechanism_best_rank"], (
+            f"{label}: the best-rank cell is stale"
+        )
+        assert int(scored) == measured["scored_features"], (
+            f"{label}: the scored-features cell is stale"
+        )
+        stated = float(share.rstrip("%"))
+        assert abs(stated - measured["known_mechanism_importance_share"] * 100) <= 0.05, (
+            f"{label}: the importance-share cell is stale"
+        )
+
+
+def test_the_curated_count_still_fails_its_registered_prediction() -> None:
+    """The redesign must not have quietly rescued run five's failed prediction.
+
+    The config pre-registered "more than 20% of the top 50 features map to the
+    curated list". That is scored on the count, it failed, and the run's own
+    document must keep saying so even though the rank and the share now sit
+    beside it.
+    """
+    measured = json.loads(
+        (ROOT / "docs" / "tuberculosis-figures" / "concordance.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    assert measured["known_mechanism_fraction"] < 0.20, (
+        "the pre-registered threshold is no longer failed by the metric it names"
+    )
+
+    config = (ROOT / "config.tuberculosis.yaml").read_text(encoding="utf-8")
+    assert "more than 20% of the top 50 features map to the curated list" in config, (
+        "the pre-registered prediction has been edited out of the config"
+    )
+
+    document = (ROOT / "docs" / "tuberculosis.md").read_text(encoding="utf-8")
+    assert "The prediction failed." in document

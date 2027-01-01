@@ -311,11 +311,72 @@ answers.
 
 This is the same mistake run four recorded from the other direction. There the
 threshold was unachievable because the gene list was short; here it is
-unachievable because the window is long. Both times the fix is the same and I
-have now written it down twice without making it: **the right prediction is about
-the rank and the importance share of the determinant, not about a count inside an
-arbitrary top-N.** Nothing in this document redefines the metric to make the
-prediction pass, and the raw figure stays as the pipeline reported it.
+unachievable because the window is long. Both times the fix is the same: **the
+right prediction is about the rank and the importance share of the determinant,
+not about a count inside an arbitrary top-N.** Nothing in this document
+redefines the metric to make the prediction pass, and the raw figure stays as
+the pipeline reported it: the run was pre-registered against the count, and the
+count is what scores it. The prediction failed.
+
+### The measurement that replaced it
+
+`rank_known_mechanisms` was written after this run and reports two numbers that
+no window can move:
+
+* `known_mechanism_best_rank` — the position of the highest-ranked curated
+  feature, against `scored_features` as the denominator.
+* `known_mechanism_importance_share` — the curated features' share of the
+  model's positive importance mass.
+
+Negative importance is clipped to zero before the mass is summed. A negative
+permutation importance means the model did marginally better with the feature
+shuffled, which is noise and not signal pointing the other way; left signed it
+would shrink the denominator and hand the curated features a share they did not
+earn.
+
+Both numbers sit next to the old count in `concordance.json` and in the report,
+which now says in a sentence which of them is load-bearing. The count was kept
+rather than replaced because two runs — this one and run four — were
+pre-registered against it, and a metric that is rewritten until its own
+prediction passes has stopped being a prediction.
+
+Running it over the three runs whose feature attribution survives on disk is
+what justifies the redesign, because the count cannot tell them apart and the
+new numbers separate them completely:
+
+| Run | Curated list | Old count | Best rank | Of | Share of mass |
+|---|---|---|---|---|---|
+| Three — meropenem in *P. aeruginosa* | `oprD`, efflux | 1/50 = 2% | 43 | 745 | 0.2% |
+| Four — oxacillin in *S. aureus* | `mecA`–`mecD` | 1/50 = 2% | 1 | 242 | 19.8% |
+| Five — rifampin in *M. tuberculosis* | `rpoB` | 3/50 = 6% | 1 | 320 | 89.6% |
+
+Three runs, old counts of 2%, 2% and 6% — indistinguishable, and all three
+"fail". The new pair says three different things. In run five the determinant
+*is* the model. In run four `mecA` leads the ranking but carries a fifth of the
+mass, which is exactly the picture that document describes: a determinant that
+travels with the clonal background it sits in, so the model spends most of its
+signal on lineage markers. In run three the curated mechanism is at rank 43 of
+745 with 0.2% of the mass — the model is not using it at all, and that is the
+only one of the three where the low count and the mechanism agree.
+
+Two notes on where those rows come from. Runs three and four predate the
+measurement, so stage 05 was re-run for each to produce a `concordance.json`
+carrying it; no model was refitted and the runs' own reports are untouched. For
+run five, whose attribution is seeded permutation importance, the re-run
+returned a byte-identical `importance.tsv`. Run four's is elastic-net
+coefficients, which differ from the archived table in the thirteenth
+significant digit — BLAS non-determinism, not a changed result; `mecA`'s
+coefficient is 15.798593678665 either way, and neither the rank nor the share
+moves. Run three's archived figures never included an `importance.tsv`, so
+there was nothing to compare its re-run against; its attribution is seeded
+permutation importance, which ought to reproduce, but that is an expectation
+here and not a check.
+
+And one honest limit: outside the window that was mapped against a reference,
+only the feature *name* is tested against the curated list. A k-mer or unitig
+that would have mapped to a curated gene is missed, so the best rank is a lower
+bound on agreement and never an upper one. On these three runs no reference
+FASTA was configured at all, so every match above is by name.
 
 ## What this run got wrong
 

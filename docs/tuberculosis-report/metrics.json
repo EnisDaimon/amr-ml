@@ -152,6 +152,20 @@
    "amr_gene:embB_Q497R",
    "amr_gene:embB_M306V"
   ],
+  "scored_features": 320,
+  "signal_features": 18,
+  "known_mechanism_candidates": 25,
+  "known_mechanism_signal_features": 3,
+  "known_mechanism_best_rank": 1,
+  "known_mechanism_ranks": [
+   1,
+   2,
+   12
+  ],
+  "known_mechanism_importance_share": 0.8959,
+  "top_feature": "mut_burden:rpoB>=1",
+  "top_feature_is_known_mechanism": true,
+  "ranking_basis": "all_scored_features",
   "model": "gradient_boosting",
   "params": {
    "clf__learning_rate": 0.05,
@@ -185,11 +199,11 @@
   "in_a_training_cluster": 410
  },
  "environment": {
-  "generated_utc": "2026-12-30T19:09:35+00:00",
-  "git_revision": "7430d12",
+  "generated_utc": "2027-01-01T10:34:18+00:00",
+  "git_revision": "1add6b8",
   "python": "3.12.16",
   "platform": "macOS-27.3-arm64-arm-64bit",
-  "runner": "snakemake 8.30.0",
+  "runner": "06_report/build_report.py (direct re-render)",
   "version_numpy": "2.5.5",
   "version_pandas": "3.1.2",
   "version_sklearn": "1.10.0",

@@ -1,6 +1,6 @@
 # AMR prediction report — rifampin
 
-Generated 2026-12-30T19:09:35+00:00 · revision `7430d12`
+Generated 2027-01-01T10:34:18+00:00 · revision `1add6b8`
 
 ## Headline
 
@@ -163,10 +163,19 @@ _25 further row(s) omitted._
 
 ### Concordance with known mechanisms
 
+Where the curated mechanism sits in the ranking, and how much of the model's signal it carries. These two numbers do not depend on a window; the count below them does, and is kept only because runs were pre-registered against it:
+
+|   best rank of a curated feature |   scored features |   features carrying any signal |   curated share of importance mass |
+|---------------------------------:|------------------:|-------------------------------:|-----------------------------------:|
+|                                1 |               320 |                             18 |                             0.8959 |
+
+
 |   top_n |   features matching a known mechanism |   fraction |
 |--------:|--------------------------------------:|-----------:|
 |      50 |                                     3 |     0.0600 |
 
+
+The highest-ranked curated feature is rank 1 of 320 scored features, and curated features carry 89.6% of the model's positive importance mass. Only 18 features carry any importance at all, so the curated fraction above is taken over a window of 50 rows of which at least 32 are importance 0.0; it measures the size of that window, not the model.
 
 Recovered determinants: `none`
 
@@ -246,16 +255,16 @@ snakemake --profile workflow/profiles/test   # the run in this report, if test p
 
 ### Environment
 
-| key                | value                      |
-|:-------------------|:---------------------------|
-| generated_utc      | 2026-12-30T19:09:35+00:00  |
-| git_revision       | 7430d12                    |
-| python             | 3.12.16                    |
-| platform           | macOS-27.3-arm64-arm-64bit |
-| runner             | snakemake 8.30.0           |
-| version_numpy      | 2.5.5                      |
-| version_pandas     | 3.1.2                      |
-| version_sklearn    | 1.10.0                     |
-| version_scipy      | 1.18.1                     |
-| version_matplotlib | 3.11.2                     |
-| version_snakemake  | 8.30.0                     |
+| key                | value                                        |
+|:-------------------|:---------------------------------------------|
+| generated_utc      | 2027-01-01T10:34:18+00:00                    |
+| git_revision       | 1add6b8                                      |
+| python             | 3.12.16                                      |
+| platform           | macOS-27.3-arm64-arm-64bit                   |
+| runner             | 06_report/build_report.py (direct re-render) |
+| version_numpy      | 2.5.5                                        |
+| version_pandas     | 3.1.2                                        |
+| version_sklearn    | 1.10.0                                       |
+| version_scipy      | 1.18.1                                       |
+| version_matplotlib | 3.11.2                                       |
+| version_snakemake  | 8.30.0                                       |

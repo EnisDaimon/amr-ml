@@ -439,6 +439,44 @@ def _tidy(frame: pd.DataFrame) -> pd.DataFrame:
 
 
 
+def _concordance_caveat(concordance: dict) -> str:
+    """One sentence reconciling the curated count with the rank and the share.
+
+    Written because the two disagree often enough to be the normal case rather
+    than the exception.  The count is taken over a fixed window; when most of
+    that window has importance exactly zero, the count falls however well the
+    model did.  Rather than drop the count or quietly redefine it, the report
+    says which of the numbers is load-bearing, using the run's own figures.
+    """
+    rank = concordance.get("known_mechanism_best_rank")
+    share = concordance.get("known_mechanism_importance_share")
+    scored = concordance.get("scored_features")
+    signal = concordance.get("signal_features")
+    top_n = concordance.get("top_n")
+
+    if rank is None or share is None:
+        return (
+            "No curated feature carries any importance in this run: the share "
+            "is 0 and there is no rank to report, which is undefined rather "
+            "than last. Either the curated list does not cover this drug's "
+            "mechanism, or the model found none of it."
+        )
+
+    sentence = (
+        f"The highest-ranked curated feature is rank {rank} of {scored} scored "
+        f"features, and curated features carry {share:.1%} of the model's "
+        f"positive importance mass."
+    )
+    if isinstance(signal, int) and isinstance(top_n, int) and signal < top_n:
+        sentence += (
+            f" Only {signal} features carry any importance at all, so the "
+            f"curated fraction above is taken over a window of {top_n} rows of "
+            f"which at least {top_n - signal} are importance 0.0; it measures "
+            "the size of that window, not the model."
+        )
+    return sentence
+
+
 def _importance_columns(importance: pd.DataFrame) -> pd.DataFrame:
     """Pick the importance columns worth printing.
 
@@ -729,6 +767,30 @@ def write_report(
         "",
         "### Concordance with known mechanisms",
         "",
+        "Where the curated mechanism sits in the ranking, and how much of the "
+        "model's signal it carries. These two numbers do not depend on a "
+        "window; the count below them does, and is kept only because runs were "
+        "pre-registered against it:",
+        "",
+        _table(
+            pd.DataFrame(
+                [
+                    {
+                        "best rank of a curated feature": concordance.get(
+                            "known_mechanism_best_rank"
+                        ),
+                        "scored features": concordance.get("scored_features"),
+                        "features carrying any signal": concordance.get(
+                            "signal_features"
+                        ),
+                        "curated share of importance mass": concordance.get(
+                            "known_mechanism_importance_share"
+                        ),
+                    }
+                ]
+            )
+        ),
+        "",
         _table(
             pd.DataFrame(
                 [
@@ -742,6 +804,8 @@ def write_report(
                 ]
             )
         ),
+        "",
+        _concordance_caveat(concordance),
         "",
         f"Recovered determinants: `{', '.join(concordance.get('recovered_genes', [])) or 'none'}`",
         "",

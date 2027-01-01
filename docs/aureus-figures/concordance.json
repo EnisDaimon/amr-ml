@@ -1,0 +1,35 @@
+{
+ "top_n": 50,
+ "known_mechanism_features": 1,
+ "known_mechanism_fraction": 0.02,
+ "recovered_genes": [],
+ "unexplained_top_features": [
+  "amr_gene:sej",
+  "amr_gene:glpT_V213I",
+  "amr_gene:splE",
+  "amr_gene:seu",
+  "amr_gene:mprF_L826F",
+  "amr_gene:sel26",
+  "amr_gene:glpT_F3I",
+  "amr_gene:selX",
+  "amr_gene:tet(K)",
+  "mut_burden:ileS>=1"
+ ],
+ "scored_features": 242,
+ "signal_features": 41,
+ "known_mechanism_candidates": 3,
+ "known_mechanism_signal_features": 1,
+ "known_mechanism_best_rank": 1,
+ "known_mechanism_ranks": [
+  1
+ ],
+ "known_mechanism_importance_share": 0.1982,
+ "top_feature": "amr_gene:mecA",
+ "top_feature_is_known_mechanism": true,
+ "ranking_basis": "all_scored_features",
+ "model": "logistic_regression",
+ "params": {
+  "clf__alpha": 0.1,
+  "clf__l1_ratio": 1.0
+ }
+}

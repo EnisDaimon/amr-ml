@@ -34,7 +34,7 @@ This pipeline reports both numbers, side by side, for every model:
 The difference between them is the headline output.
 
 > **Status.** The pipeline is complete and runs end to end on both simulated and
-> real data, and all 358 tests pass. The worked example shown below comes from the
+> real data, and all 370 tests pass. The worked example shown below comes from the
 > **simulated** test profile, which is the only setting where the true causal
 > features are known and the claims can therefore be checked. The real 708-genome
 > runs — ciprofloxacin and levofloxacin — are in [`docs/pilot.md`](docs/pilot.md),
@@ -155,7 +155,7 @@ QC is a Snakemake checkpoint and where the labels are allowed to enter.
 06_report/       figures and the versioned report
 src/amrml/       the library the stage scripts are thin wrappers around
 workflow/        Snakemake rules, profiles, conda environments
-tests/           358 tests, including an end-to-end run
+tests/           370 tests, including an end-to-end run
 config.yaml      every pipeline parameter
 config.test.yaml the test profile, as an `extends:` overlay
 ```
@@ -291,7 +291,7 @@ pytest -m "not slow"
 pytest
 ```
 
-358 tests. The ones that matter most:
+370 tests. The ones that matter most:
 
 - **`test_cv.py`** — grouped folds share no cluster; random folds demonstrably
   do; every genome is tested exactly once; single-class folds are dropped.
@@ -345,6 +345,15 @@ executes the test profile, and uploads the resulting report as an artifact.
   reach grouped AUROC 0.9486, 95.8% of the full model's, using nothing that
   causes rifampin resistance, and they lose only 0.0102 to grouping because
   co-resistance tracks treatment history rather than lineage. See
+  [`docs/tuberculosis.md`](docs/tuberculosis.md).
+- **A curated-hit count inside a fixed top-N is not a measure of agreement.**
+  Three runs scored 2%, 2% and 6% on `known_mechanism_fraction` and are not
+  remotely alike: the curated mechanism sits at rank 43 of 745 features with
+  0.2% of the importance mass in *P. aeruginosa*, at rank 1 of 242 with 19.8%
+  in *S. aureus*, and at rank 1 of 320 with 89.6% in *M. tuberculosis*.
+  `rank_known_mechanisms` reports the rank and the share, which no window can
+  move, alongside the old count — which is kept unchanged because runs were
+  pre-registered against it, and still fails where it failed. See
   [`docs/tuberculosis.md`](docs/tuberculosis.md).
 - **The optimism gap measures transportability, not purity.** The *S. aureus*
   run has the project's largest gap (0.0528) and its soundest model: `mecA` is

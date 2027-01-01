@@ -1,7 +1,7 @@
 # Fifth species, committed as evidence
 
-This directory is a verbatim copy of `results/20261230T190935Z_rifampin/`, the
-report produced by the 673-genome *Mycobacterium tuberculosis* run described in
+This directory is a verbatim copy of the report produced by the 673-genome
+*Mycobacterium tuberculosis* run described in
 [`../tuberculosis.md`](../tuberculosis.md). `results/` is gitignored, so it is
 copied here rather than linked.
 
@@ -14,15 +14,29 @@ Nothing in these tables was edited by hand.
 
 Three things about this copy are worth knowing.
 
-**The timestamp is the second one, and only the report was re-rendered.** The
-first pass printed genome ids through a float format: `_table` gave every
-non-float column a `.4f` format and tabulate parses anything that looks numeric
-before applying it, so `1773.41410` and `1773.4141` both rendered as
-`1773.4141`. The stratum table printed the same id twice with different
+**The timestamp is the third one, and only the report was ever re-rendered.**
+No model has been refitted since the run finished; `04_model/` is untouched and
+every number that describes the model is the one the 21h 40m run produced.
+
+The second render fixed a float format. The first pass printed genome ids
+through it: `_table` gave every non-float column a `.4f` format and tabulate
+parses anything that looks numeric before applying it, so `1773.41410` and
+`1773.4141` both rendered as `1773.4141`. The stratum table printed the same id
+twice with different
 probabilities, which is how it was noticed. `src/amrml/report.py` was fixed,
-two tests were added, and the `report` rule alone was re-run — no model was
-refitted and no number changed. The superseded report directory is not in this
-repository.
+two tests were added, and the `report` rule alone was re-run — no number
+changed.
+
+The third render, the one committed here, added the curated-mechanism rank and
+importance share to the Concordance section. Stage 05 was re-run to produce
+them, which refits nothing the model section reports: `importance.tsv` came back
+byte-identical, because this run's attribution is seeded permutation importance.
+Stage 06 was then run directly rather than under Snakemake — `snakemake -R
+report` cascaded into rules keyed on the default config — so this copy's
+`runner` field records `06_report/build_report.py (direct re-render)` rather
+than `snakemake 8.30.0`. That is narrower than the original and it is
+accurate; the run itself was made under the pinned Snakemake. Neither
+superseded report directory is in this repository.
 
 **TB-Profiler replaces AMRFinderPlus on this species.** `amrfinder -l` lists 32
 organisms on database 2026-10-29.1 and no *Mycobacterium* is among them, so it
@@ -44,8 +58,16 @@ One figure in `metrics.json` reads as a failure and is not one.
 `known_mechanism_fraction` is 0.06, because it counts curated gene tokens among
 a fixed top 50 and 32 of those 50 rows have importance exactly 0.0. `rpoB`
 holds ranks 1 and 2 of `top_features.tsv` and 89.6% of the nonzero importance
-mass. `../tuberculosis.md` scores the pre-registered prediction against the raw
-figure rather than redefining the metric.
+mass.
+
+That count is still 0.06 here and the pre-registered prediction still fails on
+it, which is deliberate: the run was registered against the count, so the count
+is what scores it. What changed is that `concordance.json` and the report now
+also carry `known_mechanism_best_rank` (1 of 320) and
+`known_mechanism_importance_share` (0.8959), which no window can move, and the
+report says in a sentence which of the numbers is load-bearing. The reasoning,
+and the three-run comparison that justifies the new pair, are in
+`../tuberculosis.md`.
 
 `recovered_genes` is empty in `concordance.json` for an unrelated reason: it is
 built from the `maps_to` column, which reference-sequence alignment fills, and

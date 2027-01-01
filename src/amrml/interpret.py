@@ -278,25 +278,130 @@ def blast_features(
     return top
 
 
+def _known_gene_test(known_genes: list[str]):
+    """Return a predicate matching a feature name against curated gene symbols.
+
+    Matching is substring and case-insensitive because a feature name carries
+    its block prefix and, often, the variant: ``amr_gene:rpoB_S450L`` and
+    ``mut_burden:rpoB>=1`` are both the one gene ``rpoB``.
+    """
+    tokens = [gene.lower() for gene in known_genes]
+
+    def is_known(value: object) -> bool:
+        text = str(value).lower()
+        return any(token in text for token in tokens)
+
+    return is_known
+
+
+def rank_known_mechanisms(
+    importance: pd.DataFrame,
+    known_genes: list[str],
+    mapped: pd.DataFrame | None = None,
+) -> dict[str, object]:
+    """Where the curated mechanism sits in the ranking, and how much it carries.
+
+    This exists because counting curated hits inside a fixed top-N answers the
+    wrong question.  A model can put the one true determinant at rank 1 with
+    almost all of the signal behind it and still score badly on that count, if
+    the rest of the window is padding: run five ranked ``rpoB`` first and second
+    out of 320 features and reported a curated fraction of 0.06, because 32 of
+    the 50 rows counted had importance exactly 0.0.  Run four failed the same
+    metric from the other side, where the curated list was too short for the
+    threshold to be reachable at all.  Neither number said anything about the
+    model.
+
+    Two measurements replace that count, both independent of any window:
+
+    ``known_mechanism_best_rank``
+        the 1-based position of the highest-ranked curated feature, against
+        ``scored_features`` as the denominator a reader needs to judge it.
+    ``known_mechanism_importance_share``
+        the curated features' share of the model's whole positive importance
+        mass.
+
+    Negative importance is clipped to zero before the mass is summed.  A
+    negative permutation importance means the model did slightly better with
+    the feature shuffled, which is noise, not signal pointing the other way;
+    leaving it signed would let noise features inflate or deflate the
+    denominator.  ``signal_features`` reports how many features are left once
+    that clipping is done, which is the only honest denominator for a share.
+
+    ``mapped`` is optional and only widens the match: within the window that
+    was mapped against a reference, a feature counts as curated if either its
+    name or its ``maps_to`` entry matches.  Outside that window only the name
+    test applies, so a sequence feature that would have mapped to a curated
+    gene is missed — which is why the best rank is a lower bound on agreement,
+    never an upper one.
+    """
+    is_known = _known_gene_test(known_genes)
+
+    ranked = importance.sort_values(
+        "importance", ascending=False, kind="stable"
+    ).reset_index(drop=True)
+    mass = ranked["importance"].clip(lower=0.0)
+    total = float(mass.sum())
+
+    known_by_name = ranked["feature"].map(is_known)
+    if mapped is not None and "maps_to" in mapped.columns:
+        by_mapping = {
+            str(row["feature"])
+            for _, row in mapped.iterrows()
+            if is_known(row.get("maps_to", ""))
+        }
+        known = known_by_name | ranked["feature"].astype(str).isin(by_mapping)
+    else:
+        known = known_by_name
+
+    known_mass = float(mass[known].sum())
+    carrying = ranked.index[known & (mass > 0.0)]
+    ranks = [int(position) + 1 for position in carrying]
+
+    return {
+        "scored_features": int(len(ranked)),
+        "signal_features": int((mass > 0.0).sum()),
+        "known_mechanism_candidates": int(known.sum()),
+        "known_mechanism_signal_features": len(ranks),
+        "known_mechanism_best_rank": ranks[0] if ranks else None,
+        "known_mechanism_ranks": ranks[:10],
+        "known_mechanism_importance_share": (
+            round(known_mass / total, 4) if total > 0 else None
+        ),
+        "top_feature": str(ranked["feature"].iloc[0]) if len(ranked) else None,
+        "top_feature_is_known_mechanism": bool(known.iloc[0]) if len(ranked) else None,
+    }
+
+
 def concordance_with_known(
-    mapped: pd.DataFrame, known_genes: list[str], top_n: int = 50
-) -> dict[str, float | int | list[str]]:
+    mapped: pd.DataFrame,
+    known_genes: list[str],
+    top_n: int = 50,
+    importance: pd.DataFrame | None = None,
+) -> dict[str, object]:
     """How much of the model's signal corresponds to established mechanisms.
 
     High concordance is reassurance, not a result; the interesting rows are the
     high-importance features that map to nothing, which are either novel
     associations or — far more often — lineage markers that survived grouping.
+
+    ``known_mechanism_fraction`` is kept, unchanged and still counted inside
+    ``top_n``, because runs were pre-registered against it and a metric must
+    not be redefined to make its own prediction pass.  Read it next to the
+    fields :func:`rank_known_mechanisms` adds when ``importance`` is given: the
+    fraction says how much of an arbitrary window is curated, the rank and the
+    share say where the curated mechanism actually sits.
     """
     top = mapped.head(top_n)
-    tokens = [gene.lower() for gene in known_genes]
+    is_known = _known_gene_test(known_genes)
 
-    def is_known(value: str) -> bool:
-        text = str(value).lower()
-        return any(token in text for token in tokens)
-
-    recognised = top[top.apply(lambda row: is_known(row.get("maps_to", "")) or is_known(row["feature"]), axis=1)]
+    recognised = top[
+        top.apply(
+            lambda row: is_known(row.get("maps_to", "")) or is_known(row["feature"]),
+            axis=1,
+        )
+    ]
     unexplained = top[~top.index.isin(recognised.index)]
-    return {
+    result: dict[str, object] = {
         "top_n": int(len(top)),
         "known_mechanism_features": int(len(recognised)),
         "known_mechanism_fraction": round(len(recognised) / max(len(top), 1), 3),
@@ -310,3 +415,8 @@ def concordance_with_known(
         ),
         "unexplained_top_features": unexplained["feature"].head(10).astype(str).tolist(),
     }
+    result.update(rank_known_mechanisms(importance if importance is not None else mapped, known_genes, mapped=mapped))
+    result["ranking_basis"] = (
+        "all_scored_features" if importance is not None else f"top_{int(len(mapped))}"
+    )
+    return result

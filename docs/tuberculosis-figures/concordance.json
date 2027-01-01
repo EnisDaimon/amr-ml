@@ -15,6 +15,20 @@
   "amr_gene:embB_Q497R",
   "amr_gene:embB_M306V"
  ],
+ "scored_features": 320,
+ "signal_features": 18,
+ "known_mechanism_candidates": 25,
+ "known_mechanism_signal_features": 3,
+ "known_mechanism_best_rank": 1,
+ "known_mechanism_ranks": [
+  1,
+  2,
+  12
+ ],
+ "known_mechanism_importance_share": 0.8959,
+ "top_feature": "mut_burden:rpoB>=1",
+ "top_feature_is_known_mechanism": true,
+ "ranking_basis": "all_scored_features",
  "model": "gradient_boosting",
  "params": {
   "clf__learning_rate": 0.05,

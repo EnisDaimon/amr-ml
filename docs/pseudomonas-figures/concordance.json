@@ -1,0 +1,37 @@
+{
+ "top_n": 50,
+ "known_mechanism_features": 1,
+ "known_mechanism_fraction": 0.02,
+ "recovered_genes": [],
+ "unexplained_top_features": [
+  "amr_gene:gyrA_T83I",
+  "amr_gene:qnrVC1",
+  "mut_burden:gyrA>=1",
+  "mut_burden:porin_efflux>=2",
+  "amr_gene:merB",
+  "mut_burden:gyrB>=1",
+  "amr_gene:fosZ",
+  "amr_gene:aadA1",
+  "amr_gene:blaOXA-396",
+  "mut_burden:porin_efflux>=4"
+ ],
+ "scored_features": 745,
+ "signal_features": 89,
+ "known_mechanism_candidates": 37,
+ "known_mechanism_signal_features": 1,
+ "known_mechanism_best_rank": 43,
+ "known_mechanism_ranks": [
+  43
+ ],
+ "known_mechanism_importance_share": 0.0018,
+ "top_feature": "amr_gene:gyrA_T83I",
+ "top_feature_is_known_mechanism": false,
+ "ranking_basis": "all_scored_features",
+ "model": "gradient_boosting",
+ "params": {
+  "clf__learning_rate": 0.05,
+  "clf__max_iter": 200,
+  "clf__max_leaf_nodes": 15,
+  "clf__min_samples_leaf": 10
+ }
+}

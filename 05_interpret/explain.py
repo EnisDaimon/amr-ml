@@ -132,7 +132,12 @@ def main(argv: list[str] | None = None) -> int:
     mapped.to_csv(outdir / "top_features.tsv", sep="\t", index=False)
 
     concordance = concordance_with_known(
-        mapped, list(config.get("interpret.known_genes", [])), top_n=top_n
+        mapped,
+        list(config.get("interpret.known_genes", [])),
+        top_n=top_n,
+        # The full frame, not the mapped window: the rank and the importance
+        # share are only meaningful against every feature the model scored.
+        importance=importance,
     )
     concordance["model"] = model_name
     concordance["params"] = params
@@ -143,6 +148,12 @@ def main(argv: list[str] | None = None) -> int:
         concordance["known_mechanism_features"],
         concordance["top_n"],
         ", ".join(concordance["recovered_genes"]) or "none recovered",
+    )
+    LOGGER.info(
+        "curated mechanism best rank %s of %d scored features, %s of the importance mass",
+        concordance["known_mechanism_best_rank"],
+        concordance["scored_features"],
+        concordance["known_mechanism_importance_share"],
     )
     return 0
 
