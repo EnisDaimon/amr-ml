@@ -66,7 +66,8 @@ conflicts, 33,179 survivors and the 0.3626-vs-0.1554 R-rate split.
 first two items of `etiket-kalitesi-tb.md`'s "Ölçülmeyenler" list; see its Ek 4.
 `mtbc.py` needs only `genome_meta.tsv`. `lineage_sample.py` needs TB-Profiler, which
 lives in `amrml-tb` — pass `--tb-bin /opt/anaconda3/envs/amrml-tb/bin` and do not
-activate that env, for the reason the handoff gives. Its 300-genome table was
+activate that env: activation changes `CONDA_PREFIX`, which AMRFinderPlus uses to
+find its database. Its 300-genome table was
 re-derived from the cached results by the committed copy of the script and came back
 identical on every column.
 

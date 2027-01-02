@@ -321,7 +321,7 @@ kurulursa, proje kanıt tabanının tamamını üreten iş akışı motoru sessi
 
 ## Daha ciddisi: dört koşunun bilimsel yığını artık bu makinede yok
 
-Bozulan `smvenv`'in sürümleri yalnızca `handoff.md`'de bir not olarak duruyor.
+Bozulan `smvenv`'in sürümleri `constraints.txt`'te sabitlenmiş duruyor.
 Bugün makinede bulunan tek alternatif `/opt/anaconda3` (base), ve **her paketi daha
 eski**:
 
